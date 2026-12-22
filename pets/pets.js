@@ -320,7 +320,15 @@
     if (left.length && Math.random() < 0.16) { var f = pick(left); addFind(f); return " " + p.def.name + " turned up " + f + "."; }
     return "";
   }
+  // The ball and the food bowl are shared. Whichever pet used one last owns it, and only the owner puts it
+  // away, so an interrupted pet tidies up after itself without taking a toy another pet is using.
+  var ballUser = null, foodUser = null;
+  function putAway(p) {
+    if (ballUser === p) { ballUser = null; $("ball").hidden = true; }
+    if (foodUser === p) { foodUser = null; $("food").classList.remove("full"); }
+  }
   function engage(p) {
+    putAway(p);
     p.token++; p.busy = true; clearTimeout(p.timer);
     p.el.classList.remove("hop", "munch");
     setPose(p, "stand");
@@ -328,6 +336,7 @@
   }
   function release(p, tk) {
     if (p.token !== tk) return;
+    putAway(p);
     p.busy = false; p.nextAt = Date.now() + rand(10000, 25000);
     setPose(p, "sit");
   }
@@ -355,28 +364,31 @@
     });
   }
   function actFeed(p) {
-    var tk = engage(p), food = $("food");
-    food.classList.add("full");
+    var tk = engage(p);
+    foodUser = p; $("food").classList.add("full");
     var s = SPOTS.bowls;
     makeRoom(p, s.fx, s.ft);
     walkTo(p, s.fx, s.ft, function () {
-      if (p.token !== tk) { food.classList.remove("full"); return; }
+      if (p.token !== tk) return;
       setDir(p, -1); setPose(p, "stand"); p.el.classList.add("munch");
       cheer(p, "feed");
       setTimeout(function () {
-        p.el.classList.remove("munch"); food.classList.remove("full"); release(p, tk);
+        if (p.token !== tk) return;
+        p.el.classList.remove("munch"); release(p, tk);
       }, reduce ? 800 : 2000);
     });
   }
   function actPlay(p) {
     var tk = engage(p), ball = $("ball"), s1 = freeSpot(p, 10) || SPOTS.rug, s2 = freeSpot(p, 10) || SPOTS.front;
     function ballTo(s) {
+      if (ballUser !== p) return;
       var bx = Math.round(s.fx * W - 2.5 * U), by = Math.round(floorTop + s.ft * floorH - 4 * U);
       ball.style.zIndex = 10 + Math.round(floorTop + s.ft * floorH) - 1;
       ball.style.transitionDuration = reduce ? "0s" : "1s";
       ball.style.transform = "translate3d(" + bx + "px," + by + "px,0)";
     }
     syncPos(p);
+    ballUser = p;
     ball.style.transitionDuration = "0s"; ball.hidden = false;
     ball.style.transform = "translate3d(" + Math.round(p.fx * W) + "px," + Math.round(footY(p) - 6 * U) + "px,0)";
     void ball.offsetWidth;
@@ -389,14 +401,14 @@
       note(watcher.def.name + " watches " + p.def.name + " play.");
     }
     walkTo(p, s1.fx - 12 * U / W, s1.ft, function () {
-      if (p.token !== tk) { ball.hidden = true; return; }
+      if (p.token !== tk) return;
       hop(p, 800); ballTo(s2);
       setTimeout(function () {
-        if (p.token !== tk) { ball.hidden = true; return; }
+        if (p.token !== tk) return;
         walkTo(p, s2.fx - 12 * U / W, s2.ft, function () {
-          if (p.token !== tk) { ball.hidden = true; return; }
+          if (p.token !== tk) return;
           hop(p, 1100); cheer(p, "play");
-          setTimeout(function () { ball.hidden = true; release(p, tk); }, 2600);
+          setTimeout(function () { release(p, tk); }, 2600);
         });
       }, reduce ? 0 : 500);
     });
@@ -559,7 +571,7 @@
     document.addEventListener("visibilitychange", updatePaused);
     if (mq.addEventListener) mq.addEventListener("change", function () {
       reduce = mq.matches;
-      if (reduce) pets.forEach(function (p) { if (p.moving) { clearTimeout(p.timer); p.moving = false; jump(p); setPose(p, "sit"); } });
+      if (reduce) pets.forEach(function (p) { if (p.moving) { clearTimeout(p.timer); p.moving = false; p.busy = false; putAway(p); jump(p); setPose(p, "sit"); } });
     });
 
     setInterval(tick, 1500);
