@@ -20,12 +20,13 @@ assets/         favicon, social image, fonts/, pets/
 Open `index.html` in a text editor. Comments (`<!-- ... -->`) mark what to change.
 
 - **Spotlight projects:** the homepage shows a few big `<article class="work">` blocks (text + screenshot). Copy one, change the details, and add `flip` to the class to put the picture on the left. Keep the homepage to your favorites; add everything (including the featured ones) to `projects/index.html` as `<li class="entry">` items. Types: TOOL, EXPERIMENT, PROJECT, GUIDE, RECIPE, BUILD, TRIP. Screenshots go in `assets/` (WebP or PNG, about 1000px wide). Give each a numbered `<figcaption>` (Fig. 1, Fig. 2, ...).
+- **Read about it:** each project links to its write-up on the Workshop (`https://blog.abbydavid.com/projects/<name>/`). Leave the link out if there is no write-up yet.
 - **Status dot:** `<span class="status">` is a filled dot (live/done); `<span class="status concept">` is hollow (idea).
 - **Notes:** the Notes section is hidden until there is a real note. The ready-to-use markup is in a comment in `index.html`; uncomment it and add a "Notes" link to the nav.
 - **Pets (`/pets/`):** a small shared room with Jack, Albert, Elda and Svetlana. Names, kinds and notes are in the `PETS` list at the top of `pets/pets.js`. Sprites are 8-frame SVG sheets in `assets/pets/<name>.svg` (row 0 faces right, row 1 faces left). To show a real photo in the side panel, upload it to `assets/pets/photos/` (for example `jack.jpg`, resized to ~800px wide) and set that pet's `photo` field. Room colors and layout live in `pets/pets.css`.
 - **Weather:** the room window shows current St. Louis weather from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, no key, no geolocation). It is cached for 30 minutes in the visitor's browser; if it fails, a default room is shown. Time of day uses St. Louis time; small seasonal details use the visitor's date.
 - **Saved data:** hearts, scrapbook finds and the selected pet stay in the visitor's own browser (localStorage, key `abbydavid-pets-v1`; weather cache `abbydavid-weather-v1`). Nothing is sent anywhere, and the page has a Reset button. There is no sound.
-- **Footer date:** "Updated Nov 2026" is typed by hand. Change it when you update the site.
+- **Footer date:** "Updated Dec 2026" is typed by hand. Change it when you update the site.
 - **Colors/fonts:** edit the tokens at the top of `styles.css`. Light values are in `:root`; dark values appear twice (once for `prefers-color-scheme`, once for `[data-theme="dark"]`), so change both.
 - **Light/dark:** follows the system setting; the header switch overrides it and saves the choice (`abbydavid-theme`). A short inline script in each page's `<head>` applies a saved choice before first paint. New pages need that script, the `theme-toggle` button in the nav, and `<script src="/theme.js" defer>`. The pet room keeps its own St. Louis time/weather lighting regardless of the site theme.
 
