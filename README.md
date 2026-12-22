@@ -20,6 +20,7 @@ assets/         favicon, social image, fonts/, pets/
 Open `index.html` in a text editor. Comments (`<!-- ... -->`) mark what to change.
 
 - **Spotlight projects:** the homepage shows a few big `<article class="work">` blocks (text + screenshot). Copy one, change the details, and add `flip` to the class to put the picture on the left. Keep the homepage to your favorites; every other project goes in `projects/index.html` as an `<li class="entry">` item. Never list a project in both places: when you feature one, take it off the projects page, and when you swap one out, put it back there. Types: TOOL, EXPERIMENT, PROJECT, GUIDE, RECIPE, BUILD, TRIP. Screenshots go in `assets/` (WebP or PNG, about 1000px wide). Give each a numbered `<figcaption>` (Fig. 1, Fig. 2, ...).
+- **Project with no link:** use `<li class="entry unlinked">` with a plain `<h2>` and no `.go` arrow. When there is a page to open, wrap the title in `<a class="stretch" href="...">`, add the arrow back and drop `unlinked`.
 - **Workshop:** the menu's Workshop link goes to David's blog (`https://blog.abbydavid.com/`, repo `revDWD/blog`). Projects are described here only, not there.
 - **Status dot:** `<span class="status">` is a filled dot (live/done); `<span class="status concept">` is hollow (idea).
 - **Notes:** the Notes section is hidden until there is a real note. The ready-to-use markup is in a comment in `index.html`; uncomment it and add a "Notes" link to the nav.
@@ -41,6 +42,7 @@ Self-hosted (no requests to font CDNs), all under the SIL Open Font License 1.1;
 ## Images
 
 - `assets/ecotox-id.webp`, `assets/pokecloisonne.webp`, `assets/at-fitness-tracker.webp`: screenshots of our own projects (the PokeCloisonne one shows a Charizard card outline, supplied by David, cropped and coloured in the app). The AT Fitness Tracker one is not used on any page at the moment.
+- `assets/wire-forming-jig.webp`: render of the cloisonné wire-forming jig's parts, supplied by David and cropped.
 - `assets/og-image.png` (homepage), `og-projects.png` and `og-pets.png`: 1200×630 previews shown when a page is shared. They are drawn from the site's own fonts, sprites and pet room; the projects one shows the AT Fitness Tracker camp scene. Update a page's `og:image:alt` if its picture changes.
 - The framed specimen in the pet room is an original line drawing made for this site (CSS). No third-party photos are used. Charizard, in the PokeCloisonne screenshot, is a Pokémon character (© Nintendo, Creatures, GAME FREAK). If you add one (for example a macro photo from Wikimedia Commons), record the creator, source URL and license here, and don't hotlink it.
 

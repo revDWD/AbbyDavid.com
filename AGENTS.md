@@ -20,7 +20,7 @@ Context for AI agents working on abbydavid.com (Abby + David's personal site).
 
 ## Layout
 - `index.html`, `theme.js`, `styles.css` (shared design system and `.px` sprite classes, `.crew`), `404.html`, `robots.txt`, `sitemap.xml` (list new public pages), `projects/`, `pets/` (`index.html`, `pets.css`, `pets.js`), `assets/` (`og-image.png`, `og-projects.png`, `og-pets.png`, `apple-touch-icon.png`, `fonts/`, `pets/*.svg`).
-- Projects: EcoTox ID and PokeCloisonne (https://pokecloisonne.abbydavid.com/, catalogue No. 05) are featured. AT Fitness Tracker (https://atfitnesstracker.abbydavid.com/, same repo and catalogue No. 01 as the former Oregon Trail DLE), Public Move and Spirit Bomb Donations stay **off the homepage** and are listed on `/projects/`. A project is listed in one place only: homepage projects are not repeated on `/projects/` (David, Dec 2026).
+- Projects: EcoTox ID and PokeCloisonne (https://pokecloisonne.abbydavid.com/, catalogue No. 05) are featured. AT Fitness Tracker (https://atfitnesstracker.abbydavid.com/, same repo and catalogue No. 01 as the former Oregon Trail DLE), Public Move and Spirit Bomb Donations stay **off the homepage** and are listed on `/projects/`. So is the cloisonné wire-forming jig (No. 06), which has a picture but no link yet. A project is listed in one place only: homepage projects are not repeated on `/projects/` (David, Dec 2026).
 - Each page carries its own title, description, canonical, Open Graph and twitter tags (image 1200×630 with alt).
 
 ## Pets page (`/pets/`)

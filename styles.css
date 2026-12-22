@@ -305,6 +305,10 @@ a:hover, a:focus-visible { color: var(--accent); background-size: 100% 1px, 100%
 .entry p.meta { font-size: 0.8rem; line-height: 1.6; margin: 0; color: var(--muted); }
 .entry:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 
+/* A project with nothing to open yet: no hover rule, since the row isn't a link */
+.entry.unlinked::before { display: none; }
+.entry .fig { margin-top: 1.1rem; max-width: 34rem; }
+
 /* Whole row is clickable through the title link */
 .stretch { background-image: none; }
 .stretch::after { content: ""; position: absolute; inset: 0; }
