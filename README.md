@@ -40,8 +40,8 @@ Self-hosted (no requests to font CDNs), all under the SIL Open Font License 1.1;
 
 ## Images
 
-- `assets/ecotox-id.webp`, `assets/pokecloisonne.webp`, `assets/at-fitness-tracker.webp`: screenshots of our own projects (the PokeCloisonne one shows its built-in demo drawing). The AT Fitness Tracker one is no longer used on this site, but the Workshop loads it from here, so keep it.
-- The framed specimen in the pet room is an original line drawing made for this site (CSS). No third-party images are used, so there is nothing to attribute. If you add one (for example a macro photo from Wikimedia Commons), record the creator, source URL and license here, and don't hotlink it.
+- `assets/ecotox-id.webp`, `assets/pokecloisonne.webp`, `assets/at-fitness-tracker.webp`: screenshots of our own projects (the PokeCloisonne one shows a Charizard card outline, supplied by David, cropped and coloured in the app). The AT Fitness Tracker one is no longer used on this site, but the Workshop loads it from here, so keep it.
+- The framed specimen in the pet room is an original line drawing made for this site (CSS). No third-party photos are used. Charizard, in the PokeCloisonne screenshot, is a Pokémon character (© Nintendo, Creatures, GAME FREAK). If you add one (for example a macro photo from Wikimedia Commons), record the creator, source URL and license here, and don't hotlink it.
 
 ## Placeholders still to replace
 
