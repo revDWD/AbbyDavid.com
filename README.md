@@ -20,7 +20,7 @@ assets/         favicon, social image, fonts/, pets/
 Open `index.html` in a text editor. Comments (`<!-- ... -->`) mark what to change.
 
 - **Spotlight projects:** the homepage shows a few big `<article class="work">` blocks (text + screenshot). Copy one, change the details, and add `flip` to the class to put the picture on the left. Keep the homepage to your favorites; add everything (including the featured ones) to `projects/index.html` as `<li class="entry">` items. Types: TOOL, EXPERIMENT, PROJECT, GUIDE, RECIPE, BUILD, TRIP. Screenshots go in `assets/` (WebP or PNG, about 1000px wide). Give each a numbered `<figcaption>` (Fig. 1, Fig. 2, ...).
-- **Read about it:** each project links to its write-up on the Workshop (`https://blog.abbydavid.com/projects/<name>/`). Leave the link out if there is no write-up yet.
+- **Workshop:** the menu's Workshop link goes to David's blog (`https://blog.abbydavid.com/`, repo `revDWD/blog`). Projects are described here only, not there.
 - **Status dot:** `<span class="status">` is a filled dot (live/done); `<span class="status concept">` is hollow (idea).
 - **Notes:** the Notes section is hidden until there is a real note. The ready-to-use markup is in a comment in `index.html`; uncomment it and add a "Notes" link to the nav.
 - **Pets (`/pets/`):** a small shared room with Jack, Albert, Elda and Svetlana. Names, kinds and notes are in the `PETS` list at the top of `pets/pets.js`. Sprites are 8-frame SVG sheets in `assets/pets/<name>.svg` (row 0 faces right, row 1 faces left). To show a real photo in the side panel, upload it to `assets/pets/photos/` (for example `jack.jpg`, resized to ~800px wide) and set that pet's `photo` field. Room colors and layout live in `pets/pets.css`.
@@ -40,7 +40,7 @@ Self-hosted (no requests to font CDNs), all under the SIL Open Font License 1.1;
 
 ## Images
 
-- `assets/ecotox-id.webp`, `assets/pokecloisonne.webp`, `assets/at-fitness-tracker.webp`: screenshots of our own projects (the PokeCloisonne one shows a Charizard card outline, supplied by David, cropped and coloured in the app). The AT Fitness Tracker one is no longer used on this site, but the Workshop loads it from here, so keep it.
+- `assets/ecotox-id.webp`, `assets/pokecloisonne.webp`, `assets/at-fitness-tracker.webp`: screenshots of our own projects (the PokeCloisonne one shows a Charizard card outline, supplied by David, cropped and coloured in the app). The AT Fitness Tracker one is not used on any page at the moment.
 - `assets/og-image.png` (homepage), `og-projects.png` and `og-pets.png`: 1200×630 previews shown when a page is shared. They are drawn from the site's own fonts, sprites and pet room; the projects one shows the Ecotox ID title screen. Update a page's `og:image:alt` if its picture changes.
 - The framed specimen in the pet room is an original line drawing made for this site (CSS). No third-party photos are used. Charizard, in the PokeCloisonne screenshot, is a Pokémon character (© Nintendo, Creatures, GAME FREAK). If you add one (for example a macro photo from Wikimedia Commons), record the creator, source URL and license here, and don't hotlink it.
 
