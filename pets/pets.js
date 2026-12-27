@@ -29,6 +29,8 @@
     dog: { pet: ["{n} wags and wags.", "{n} leans into your hand."], feed: ["Crunch.", "{n} finished that in no time."], play: ["{n} chases the ball.", "{n} pounces on it."] },
     cat: { pet: ["{n} leans in.", "{n} starts purring."], feed: ["Crunch.", "{n} finished that in no time."], play: ["{n} bats the ball.", "{n} pounces on it."] }
   };
+  // Said the moment a button is pressed, while the pet is still on its way over.
+  var ON_THE_WAY = { pet: "{n} is on the way.", feed: "{n} heads for the bowl.", play: "{n} spots the ball." };
   var EVENTS = [
     { text: "A leaf blew in through the window.", find: "a very small leaf" },
     { text: "Something tiny rolled out from under the bed.", find: "a smooth pebble" },
@@ -118,7 +120,7 @@
     PETS.forEach(function (def, i) {
       var el = document.createElement("div");
       el.className = "pet"; el.dataset.id = def.id;
-      el.innerHTML = '<span class="shadow"></span><span class="px ' + def.id + '" data-pose="stand"></span><span class="zzz">z</span>';
+      el.innerHTML = '<span class="shadow"></span><span class="px ' + def.id + '" data-pose="stand"></span><span class="zzz">z</span><span class="perk">!</span>';
       stage.insertBefore(el, $("ball"));
       var h = HOMES[i];
       var p = { def: def, el: el, px: el.querySelector(".px"), fx: h.fx, ft: h.ft, dir: 1, pose: "stand", asleep: false,
@@ -348,6 +350,13 @@
     $("say").textContent = pick(LINES[p.def.species][kind]).replace("{n}", n) + maybeFind(p);
     if (Math.random() < 0.08) { var ev = pick(EVENTS); note(ev.text); if (ev.find) addFind(ev.find); }
   }
+  // Answers a button press right away; the hearts and the rest follow once the pet arrives.
+  function respond(p, kind) {
+    $("say").textContent = ON_THE_WAY[kind].replace("{n}", p.def.name);
+    p.el.classList.remove("perked"); void p.el.offsetWidth; p.el.classList.add("perked");
+    clearTimeout(p.perk);
+    p.perk = setTimeout(function () { p.el.classList.remove("perked"); }, 900);
+  }
   function hop(p, ms) {
     setPose(p, "happy"); p.el.classList.add("hop");
     setTimeout(function () { p.el.classList.remove("hop"); }, ms || 1100);
@@ -355,6 +364,7 @@
 
   function actPet(p) {
     var tk = engage(p), s = freeSpot(p, 10) || SPOTS.front;
+    respond(p, "pet");
     var spot = spotTaken(p, "front") ? s : SPOTS.front;
     makeRoom(p, spot.fx, spot.ft);
     walkTo(p, spot.fx, spot.ft, function () {
@@ -365,6 +375,7 @@
   }
   function actFeed(p) {
     var tk = engage(p);
+    respond(p, "feed");
     foodUser = p; $("food").classList.add("full");
     var s = SPOTS.bowls;
     makeRoom(p, s.fx, s.ft);
@@ -387,6 +398,7 @@
       ball.style.transitionDuration = reduce ? "0s" : "1s";
       ball.style.transform = "translate3d(" + bx + "px," + by + "px,0)";
     }
+    respond(p, "play");
     syncPos(p);
     ballUser = p;
     ball.style.transitionDuration = "0s"; ball.hidden = false;
@@ -402,12 +414,12 @@
     }
     walkTo(p, s1.fx - 12 * U / W, s1.ft, function () {
       if (p.token !== tk) return;
-      hop(p, 800); ballTo(s2);
+      hop(p, 800); cheer(p, "play"); ballTo(s2);
       setTimeout(function () {
         if (p.token !== tk) return;
         walkTo(p, s2.fx - 12 * U / W, s2.ft, function () {
           if (p.token !== tk) return;
-          hop(p, 1100); cheer(p, "play");
+          hop(p, 1100);
           setTimeout(function () { release(p, tk); }, 2600);
         });
       }, reduce ? 0 : 500);
@@ -465,18 +477,40 @@
   }
 
   /* ---------- time of day (St. Louis), season ---------- */
+  var MIN = 60 * 1000, DAY = 24 * 60 * MIN;
+  // St. Louis sunrise and sunset (ms) for the solar day nearest `now`, from the standard sunrise equation.
+  // Worked out here rather than fetched, so the window is right even when the weather is unavailable.
+  function sunTimes(now) {
+    var rad = Math.PI / 180, lat = 38.627 * rad, west = 90.199 / 360, J2000 = Date.UTC(2000, 0, 1, 12);
+    var n = Math.round((now - J2000) / DAY - west) + west;              // days since J2000 at local solar noon
+    var M = (357.5291 + 0.98560028 * n) * rad;                           // the sun's mean anomaly
+    var L = M + (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M) + 282.9372) * rad;
+    var noon = J2000 + (n + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L)) * DAY;
+    var dec = Math.asin(Math.sin(L) * Math.sin(23.44 * rad));
+    var half = Math.acos((Math.sin(-0.833 * rad) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec)));
+    return { rise: noon - half / (2 * Math.PI) * DAY, set: noon + half / (2 * Math.PI) * DAY };
+  }
+  // The view outside: low orange sun around sunrise and sunset, dark after that.
+  function skyNow() {
+    var now = Date.now(), sun = sunTimes(now);
+    if (now < sun.rise - 20 * MIN || now > sun.set + 20 * MIN) return "night";
+    return now < sun.rise + 30 * MIN || now > sun.set - 45 * MIN ? "dusk" : "day";
+  }
+  // The room indoors: evening starts an hour before sunset and lasts until at least 8 PM.
   function periodNow() {
     var h;
     try { h = parseInt(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", hourCycle: "h23" }).format(new Date()), 10) % 24; } catch (e) { h = new Date().getHours(); }
     if (isNaN(h)) h = new Date().getHours();
-    return h >= 6 && h < 10 ? "morning" : h >= 10 && h < 17 ? "day" : h >= 17 && h < 20 ? "evening" : "night";
+    if (h < 6) return "night";
+    if (h < 10) return "morning";
+    var now = Date.now(), set = sunTimes(now).set;
+    if (now < set - 60 * MIN) return "day";
+    return h < 20 || now < set + 20 * MIN ? "evening" : "night";
   }
   var weather = null;
   function applyRoom() {
-    var period = periodNow();
-    room.dataset.period = period;
-    var night = weather ? weather.day === 0 : period === "night";
-    room.dataset.sky = night ? "night" : period === "evening" ? "dusk" : "day";
+    room.dataset.period = periodNow();
+    room.dataset.sky = skyNow();
   }
   // Tiny seasonal details from the visitor's own calendar date.
   function applySeason() {
@@ -491,11 +525,11 @@
   }
 
   /* ---------- St. Louis weather (Open-Meteo, no key, no geolocation) ---------- */
-  var URL_WX = "https://api.open-meteo.com/v1/forecast?latitude=38.627&longitude=-90.199&current=temperature_2m,weather_code,is_day,cloud_cover&temperature_unit=fahrenheit&timezone=America%2FChicago";
+  var URL_WX = "https://api.open-meteo.com/v1/forecast?latitude=38.627&longitude=-90.199&current=temperature_2m,weather_code,cloud_cover&temperature_unit=fahrenheit&timezone=America%2FChicago";
   var TTL = 30 * 60 * 1000, STALE = 12 * 60 * 60 * 1000;
   function validWx(w) {
     return !!w && typeof w === "object" && isFinite(w.code) && w.code >= 0 && w.code <= 99 && isFinite(w.temp) && w.temp > -60 && w.temp < 140 &&
-      (w.day === 0 || w.day === 1) && isFinite(w.cloud) && w.cloud >= 0 && w.cloud <= 100;
+      isFinite(w.cloud) && w.cloud >= 0 && w.cloud <= 100;
   }
   function readCache() {
     try { var w = JSON.parse(localStorage.getItem(WKEY)); return validWx(w) && isFinite(w.t) ? w : null; } catch (e) { return null; }
@@ -516,7 +550,6 @@
     var c = classify(w.code);
     room.dataset.wx = c[0];
     $("wx-line").textContent = "St. Louis · " + Math.round(w.temp) + "°F · " + c[1];
-    applyRoom();
   }
   function weatherFailed() { if (!weather) $("wx-line").textContent = "Weather unavailable"; }
   function loadWeather() {
@@ -530,7 +563,7 @@
       .then(function (r) { if (!r.ok) throw new Error("http"); return r.json(); })
       .then(function (j) {
         var k = j && j.current;
-        var w = k && { t: Date.now(), code: Number(k.weather_code), temp: Number(k.temperature_2m), day: Number(k.is_day), cloud: Number(k.cloud_cover) };
+        var w = k && { t: Date.now(), code: Number(k.weather_code), temp: Number(k.temperature_2m), cloud: Number(k.cloud_cover) };
         if (!validWx(w)) throw new Error("bad");
         try { localStorage.setItem(WKEY, JSON.stringify(w)); } catch (e) {}
         showWeather(w);

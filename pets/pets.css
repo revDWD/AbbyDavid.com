@@ -9,7 +9,8 @@
 /* ---- layout: stage on top, panel below. Wide or landscape screens put the panel beside the stage. ---- */
 .room-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 @media (min-width: 60rem), (min-width: 48rem) and (orientation: landscape) {
-  .room-grid { grid-template-columns: minmax(0, 1fr) 17rem; gap: 1.5rem; }
+  .room-grid { grid-template-columns: minmax(0, 1fr) 17rem; grid-template-rows: auto 1fr; column-gap: 1.5rem; row-gap: 0.7rem; }
+  .panel { grid-column: 2; grid-row: 1 / span 2; }
 }
 
 .room { margin: 0; }
@@ -200,6 +201,10 @@
 .pet:not(.asleep) .zzz { display: none; }
 @keyframes zzz { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translate(6px, -10px); } }
 
+.perk { position: absolute; left: 0; right: 0; top: calc(var(--u) * -5px); text-align: center; font: 700 calc(var(--u) * 9px) / 1 var(--sans); color: var(--coral); opacity: 0; }
+.pet.perked .perk { opacity: 1; animation: perk 0.9s ease-out; }
+@keyframes perk { 0% { transform: translateY(calc(var(--u) * 3px)); } 25% { transform: none; } 70% { opacity: 1; } 100% { opacity: 0; } }
+
 .ball { z-index: 9; width: calc(var(--u) * 5px); height: calc(var(--u) * 5px); left: 0; top: 0; border-radius: 50%; background: var(--coral); border: 2px solid var(--ink); box-shadow: inset 3px 0 0 #d96b50; transition: transform 1s cubic-bezier(0.2, 0.7, 0.3, 1); }
 .fx { inset: 0; pointer-events: none; z-index: 1000; }
 .float-heart { position: absolute; width: 21px; height: 18px; fill: var(--coral); stroke: var(--ink); stroke-width: 0.3; animation: rise 1.3s ease-out forwards; }
@@ -209,7 +214,7 @@
 
 .room.paused *, .room.paused *::before, .room.paused *::after { animation-play-state: paused !important; }
 
-.stage-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1.5rem; margin: 0.7rem 0 0; font-size: 0.78rem; line-height: 1.5; color: var(--muted); }
+.stage-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1.5rem; margin: 0; font-size: 0.78rem; line-height: 1.5; color: var(--muted); }
 .stage-foot .num { font-weight: 400; color: var(--coral); margin-right: 0.5rem; }
 .stage-foot a { color: inherit; }
 
@@ -257,6 +262,21 @@
   .selected { grid-template-columns: 1fr auto; align-items: start; column-gap: 1.5rem; }
   .who, .say, .ambient { grid-column: 1; }
   .actions { grid-column: 2; grid-row: 1 / span 3; min-width: 20rem; }
+}
+
+/* upright tablets have the height to keep the caption right under the room */
+@media (min-width: 36.01rem) { .stage-foot { order: 1; } .panel { order: 2; } }
+
+/* phones: keep the room and all three buttons together on the first screen */
+@media (max-width: 36rem) {
+  .pets-page { padding-top: 0.5rem; }
+  .pets-page h1 { font-size: 1.85rem; }
+  .pets-page .lede { margin-bottom: 0.7rem; font-size: 1.1rem; line-height: 1.35; }
+  .room-grid { gap: 0.6rem; }
+  .chips button { min-height: 4rem; padding: 0.2rem 0.25rem; gap: 0; }
+  .selected { margin-top: 0.5rem; gap: 0.5rem; }
+  .who h2 { font-size: 1.5rem; }
+  .actions button { min-height: 3rem; }
 }
 
 /* ---- scrapbook: only what's been found, kept like labelled specimens ---- */
