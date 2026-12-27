@@ -5,6 +5,8 @@
    To change a pet's pixel art, edit/replace /assets/pets/<name>.svg (8 frames of 32x24, two rows: right, left). */
 (function () {
   "use strict";
+  // The ?v= number on this file in index.html, passed on so the 3D files are never an old copy.
+  var VERSION = document.currentScript ? new URL(document.currentScript.src).search : "";
 
   var PETS = [
     { id: "jack",     name: "Jack",     kind: "Chihuahua", species: "dog", photo: "/assets/pets/photos/jack.jpg" },
@@ -45,6 +47,11 @@
     bed:    { fx: 0.80, ft: 0.76, pose: "lie" },
     bowls:  { fx: 0.27, ft: 0.8,  pose: "stand", dir: -1 },
     front:  { fx: 0.5,  ft: 0.9,  pose: "stand" }
+  };
+  // Places cats can jump up to in the 3D room, and where on the floor they jump from.
+  var PERCHES = {
+    sill:    { fx: 0.17, ft: 0.2, text: "{n} hopped up on the windowsill." },
+    cabinet: { fx: 0.81, ft: 0.2, text: "{n} hopped up on the cabinet." }
   };
   var HOMES = [
     { fx: 0.24, ft: 0.72, pose: "stand", dir: 1 },
@@ -143,6 +150,11 @@
 
   function walkTo(p, fx, ft, done) {
     clearTimeout(p.timer);
+    if (p.perch) {                          // jump down first
+      p.perch = ""; p.walk = null; p.moving = true;
+      p.timer = setTimeout(function () { p.moving = false; walkTo(p, fx, ft, done); }, reduce ? 0 : 750);
+      return;
+    }
     var half = 16 * U / W;
     fx = Math.max(half + 0.01, Math.min(1 - half - 0.01, fx));
     ft = Math.max(0.1, Math.min(0.95, ft));
@@ -174,7 +186,7 @@
     for (var i = 0; i < (tries || 8); i++) {
       var s = { fx: rand(0.14, 0.86), ft: rand(0.12, 0.92) };
       var ok = pets.every(function (o) {
-        if (o === p) return true;
+        if (o === p || o.perch) return true;
         var dx = (s.fx - o.fx) * W, dy = (s.ft - o.ft) * floorH * 1.6;
         return Math.sqrt(dx * dx + dy * dy) > 26 * U;
       });
@@ -185,7 +197,7 @@
   }
   function spotTaken(p, name) {
     var s = SPOTS[name];
-    return pets.some(function (o) { return o !== p && Math.abs(o.fx - s.fx) * W < 18 * U && Math.abs(o.ft - s.ft) * floorH < 12 * U; });
+    return pets.some(function (o) { return o !== p && !o.perch && Math.abs(o.fx - s.fx) * W < 18 * U && Math.abs(o.ft - s.ft) * floorH < 12 * U; });
   }
   function settle(p, pose, dir) {
     if (dir) setDir(p, dir);
@@ -194,7 +206,7 @@
   // Idle pets near a spot step aside when someone is heading there.
   function makeRoom(p, fx, ft) {
     pets.forEach(function (o) {
-      if (o === p || o.busy) return;
+      if (o === p || o.busy || o.perch) return;
       if (Math.abs(o.fx - fx) * W < 20 * U && Math.abs(o.ft - ft) * floorH < 14 * U) {
         var s = freeSpot(o); if (s) { o.nextAt = Date.now() + rand(8000, 16000); walkTo(o, s.fx, s.ft, function () { settle(o); }); }
       }
@@ -203,6 +215,16 @@
   function goSpot(p, name, then) {
     var s = SPOTS[name];
     walkTo(p, s.fx, s.ft, function () { settle(p, s.pose, s.dir); if (then) then(); });
+  }
+
+  function jumpUp(p, name) {
+    var s = PERCHES[name];
+    walkTo(p, s.fx, s.ft, function () {
+      settle(p, "sit", 1);
+      if (!view || pets.some(function (o) { return o.perch === name; })) return;
+      p.perch = name; p.nextAt = Date.now() + rand(15000, 40000);
+      note(s.text.replace("{n}", p.def.name));
+    });
   }
 
   /* ---------- calm autonomous behavior ---------- */
@@ -224,10 +246,12 @@
     var night = periodNow() === "night";
     var movers = pets.filter(function (o) { return o.moving; }).length;
     var table = [["nothing", 3], ["sit", 2], ["lie", night ? 3 : 2], ["sleep", night ? 4 : 1], ["look", 2],
-                 ["wander", night ? 1.5 : 3], ["window", 1.5], ["sniff", 1.5], ["buddy", 1.5]];
+                 ["wander", night ? 1.5 : 3], ["window", 1.5], ["sniff", 1.5], ["buddy", 1.5],
+                 ["perch", view && p.def.species === "cat" ? 2 : 0]];
     var total = table.reduce(function (a, r) { return a + r[1]; }, 0), roll = Math.random() * total, act = "nothing";
     for (var i = 0; i < table.length; i++) { roll -= table[i][1]; if (roll <= 0) { act = table[i][0]; break; } }
-    var travels = act === "wander" || act === "window" || act === "sniff" || act === "buddy";
+    if (p.perch) act = Math.random() < 0.5 ? "wander" : p.perch === "sill" && act === "lie" ? "lie" : "sit";   // stay up a while, or come down
+    var travels = act === "wander" || act === "perch" || act === "window" || act === "sniff" || act === "buddy";
     if (travels && movers >= 2) act = "nothing";
     p.nextAt = now + (Math.random() < 0.3 ? rand(20000, 40000) : rand(6000, 18000));
 
@@ -247,11 +271,12 @@
       if (!spotTaken(p, name)) goSpot(p, name, function () {
         if (Math.random() < 0.5) note(p.def.name + " " + { rug: "is checking out the rug.", plant: "is looking at the plant.", bowls: "is visiting the bowls." }[name]);
       });
-    } else if (act === "buddy") buddy(p);
+    } else if (act === "perch") jumpUp(p, pick(["sill", "cabinet"]));
+    else if (act === "buddy") buddy(p);
   }
 
   function buddy(p) {
-    var others = pets.filter(function (o) { return o !== p && !o.busy && !o.moving; });
+    var others = pets.filter(function (o) { return o !== p && !o.busy && !o.moving && !o.perch; });
     if (!others.length) return;
     var o = pick(others), side = o.fx > 0.5 ? -1 : 1;
     walkTo(p, o.fx + side * 17 * U / W, o.ft + 0.02, function () {
@@ -441,6 +466,7 @@
       if (state.found.indexOf(name) < 0) return;
       var li = document.createElement("li"); li.textContent = name; ul.appendChild(li);
     });
+    if (view) view.finds();
   }
 
   /* ---------- quiet secrets: nothing here is listed, counted or tracked ---------- */
@@ -612,14 +638,19 @@
     room.classList.add("opening");
     var show = function () { room.classList.remove("opening"); };
     var late = setTimeout(show, 6000);
-    import("/pets/room3d.js").then(function (m) {
+    import("/pets/room3d.js" + VERSION).then(function (m) {
       return m.start({
         stage: stage, room: room, pets: pets, taps: TAPS, sunTimes: sunTimes,
         selected: function () { return sel; }, ball: function () { return ballAt; }, foodOut: function () { return !!foodUser; },
         paused: function () { return paused; }, reduce: function () { return reduce; },
-        lost: function () { view = null; room.classList.remove("is-3d"); }
+        found: function () { return state.found; },
+        portrait: function (id, picture) {  // buttons show the 3D pets too
+          var old = document.querySelector('#chips [data-id="' + id + '"] .px');
+          if (old) { picture.className = "face"; picture.setAttribute("aria-hidden", "true"); old.replaceWith(picture); }
+        },
+        lost: function () { view = null; pets.forEach(function (p) { p.perch = ""; }); room.classList.remove("is-3d"); }
       });
-    }).then(function (v) { view = v; room.classList.add("is-3d"); }).catch(function () {}).then(function () { clearTimeout(late); show(); });
+    }).then(function (v) { view = v; view.finds(); room.classList.add("is-3d"); }).catch(function () {}).then(function () { clearTimeout(late); show(); });
   }
 
   /* ---------- go ---------- */

@@ -6,25 +6,25 @@
   <meta name="color-scheme" content="light dark">
   <script>(function(){var d=document.documentElement,t;try{var m=document.cookie.match(/(?:^|; )abbydavid-theme=(light|dark)/);t=m?m[1]:localStorage.getItem("abbydavid-theme")}catch(e){}if(t!=="light"&&t!=="dark")t=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.setAttribute("data-theme",t);d.style.colorScheme=t})()</script>
   <title>Visit the pets · Abby + David</title>
-  <meta name="description" content="A tiny pixel living room starring Jack, Albert, Elda and Svetlana, with the weather outside matching St. Louis.">
+  <meta name="description" content="A tiny 3D living room starring Jack, Albert, Elda and Svetlana, with the weather outside matching St. Louis.">
   <link rel="canonical" href="https://abbydavid.com/pets/">
   <meta name="theme-color" content="#f4eee1">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Abby + David">
   <meta property="og:title" content="Visit the pets · Abby + David">
-  <meta property="og:description" content="A tiny pixel living room starring Jack, Albert, Elda and Svetlana, with the weather outside matching St. Louis.">
+  <meta property="og:description" content="A tiny 3D living room starring Jack, Albert, Elda and Svetlana, with the weather outside matching St. Louis.">
   <meta property="og:url" content="https://abbydavid.com/pets/">
   <meta property="og:image" content="https://abbydavid.com/assets/og-pets.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Visit the pets: a 3D living room with pixel-art pets Jack, Albert, Elda and Svetlana.">
+  <meta property="og:image:alt" content="Visit the pets: a small 3D living room with Jack, Albert, Elda and Svetlana.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://abbydavid.com/assets/og-pets.png">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/styles.css">
   <script src="/theme.js" defer></script>
-  <link rel="stylesheet" href="/pets/pets.css">
+  <link rel="stylesheet" href="/pets/pets.css?v=2">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -131,6 +131,7 @@
     </div>
   </footer>
 
-  <script src="/pets/pets.js" defer></script>
+  <!-- When anything in /pets/ changes, raise both ?v= numbers (here and on pets.css) so visitors get it right away. -->
+  <script src="/pets/pets.js?v=2" defer></script>
 </body>
 </html>
