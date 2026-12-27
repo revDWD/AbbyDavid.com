@@ -218,6 +218,14 @@
 .stage-foot .num { font-weight: 400; color: var(--coral); margin-right: 0.5rem; }
 .stage-foot a { color: inherit; }
 
+/* ---- 3D room: a canvas over the flat one, which stays laid out underneath to do the pets' walking ---- */
+.view3d { position: absolute; inset: 0; z-index: 2000; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s; touch-action: pan-y; cursor: grab; }
+.view3d:active { cursor: grabbing; }
+.view3d.over { cursor: pointer; }
+.room.is-3d .view3d { opacity: 1; }
+.room.opening .stage > :not(.view3d), .room.is-3d .stage > :not(.view3d) { visibility: hidden; }
+.room.is-3d .stage > :not(.view3d):not(.pet), .room.is-3d .stage > :not(.view3d) * { animation: none !important; }
+
 /* ---- controls ---- */
 .chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
 @media (max-width: 24rem) { .chips button { font-size: 0.82rem; } }
