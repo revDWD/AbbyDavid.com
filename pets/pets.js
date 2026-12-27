@@ -1,16 +1,16 @@
 /* The pets' living room. Plain JavaScript, no libraries, no backend.
    Visitors' data lives only in their own browser (localStorage).
 
-   To add a real photo for a pet: put the file in /assets/pets/<name>/ and set `photo` below.
+   To change a pet's photo: replace /assets/pets/photos/<name>.jpg (square, no location data) or set `photo` below.
    To change a pet's pixel art, edit/replace /assets/pets/<name>.svg (8 frames of 32x24, two rows: right, left). */
 (function () {
   "use strict";
 
   var PETS = [
-    { id: "jack",     name: "Jack",     kind: "Chihuahua", species: "dog", photo: "" },
-    { id: "albert",   name: "Albert",   kind: "Cat",       species: "cat", photo: "" },
-    { id: "elda",     name: "Elda",     kind: "Cat",       species: "cat", photo: "" },
-    { id: "svetlana", name: "Svetlana", kind: "Cat",       species: "cat", photo: "" }
+    { id: "jack",     name: "Jack",     kind: "Chihuahua", species: "dog", photo: "/assets/pets/photos/jack.jpg" },
+    { id: "albert",   name: "Albert",   kind: "Cat",       species: "cat", photo: "/assets/pets/photos/albert.jpg" },
+    { id: "elda",     name: "Elda",     kind: "Cat",       species: "cat", photo: "/assets/pets/photos/elda.jpg" },
+    { id: "svetlana", name: "Svetlana", kind: "Cat",       species: "cat", photo: "/assets/pets/photos/svetlana.jpg" }
   ];
   var SISTERS = ["elda", "svetlana"];
 
