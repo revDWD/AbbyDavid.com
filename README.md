@@ -1,6 +1,6 @@
 # abbydavid.com
 
-A plain static site: HTML and CSS, no build step. The only JavaScript is the pet toy on /pets/ and a tiny light/dark switch (`theme.js`).
+A plain static site: HTML and CSS, no build step. The only JavaScript is the pet toy on /pets/ (its 3D room uses a copy of three.js kept in `assets/vendor/`) and a tiny light/dark switch (`theme.js`).
 
 ```
 index.html      homepage (a curated selection)
@@ -24,7 +24,7 @@ Open `index.html` in a text editor. Comments (`<!-- ... -->`) mark what to chang
 - **Workshop:** the menu's Workshop link goes to David's blog (`https://blog.abbydavid.com/`, repo `revDWD/blog`). Projects are described here only, not there.
 - **Status dot:** `<span class="status">` is a filled dot (live/done); `<span class="status concept">` is hollow (idea).
 - **Notes:** the Notes section is hidden until there is a real note. The ready-to-use markup is in a comment in `index.html`; uncomment it and add a "Notes" link to the nav.
-- **Pets (`/pets/`):** a small shared room with Jack, Albert, Elda and Svetlana. Names, kinds and notes are in the `PETS` list at the top of `pets/pets.js`. Sprites are 8-frame SVG sheets in `assets/pets/<name>.svg` (row 0 faces right, row 1 faces left). The photos in the side panel are square JPEGs in `assets/pets/photos/` (for example `jack.jpg`); to change one, replace the file, removing location data first. Room colors and layout live in `pets/pets.css`.
+- **Pets (`/pets/`):** a small shared room with Jack, Albert, Elda and Svetlana. Names, kinds and notes are in the `PETS` list at the top of `pets/pets.js`. Sprites are 8-frame SVG sheets in `assets/pets/<name>.svg` (row 0 faces right, row 1 faces left). The photos in the side panel are square JPEGs in `assets/pets/photos/` (for example `jack.jpg`); to change one, replace the file, removing location data first. The 3D room is drawn by `pets/room3d.js`; the flat room it falls back to is in `pets/pets.css`.
 - **Weather:** the room window shows current St. Louis weather from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, no key, no geolocation). It is cached for 30 minutes in the visitor's browser; if it fails, a default room is shown. Time of day uses St. Louis time; small seasonal details use the visitor's date.
 - **Saved data:** hearts, scrapbook finds and the selected pet stay in the visitor's own browser (localStorage, key `abbydavid-pets-v1`; weather cache `abbydavid-weather-v1`). Nothing is sent anywhere, and the page has a Reset button. There is no sound.
 - **Footer date:** "Updated Dec 2026" is typed by hand. Change it when you update the site.

@@ -90,6 +90,7 @@
   var mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   var reduce = mq.matches;
   var paused = false;
+  var view = null;                          // the 3D room, once it has loaded (see room3d.js)
   var pets = [], sel = null;
 
   function measure() {
@@ -149,6 +150,7 @@
     var dx = (fx - p.fx) * W, dy = (ft - p.ft) * floorH;
     var dist = Math.sqrt(dx * dx + dy * dy);
     if (Math.abs(dx) > 2 * U) setDir(p, dx > 0 ? 1 : -1);
+    var from = { fx: p.fx, ft: p.ft };
     p.fx = fx; p.ft = ft;
     if (reduce || dist < U) {
       jump(p); p.moving = false;
@@ -156,6 +158,7 @@
       return;
     }
     var dur = Math.max(0.5, dist / (U * 18));
+    p.walk = { fx: from.fx, ft: from.ft, at: performance.now(), ms: dur * 1000 };
     p.moving = true; p.asleep = false; p.el.classList.remove("asleep");
     p.pose = "walk"; p.px.dataset.pose = "walk";
     p.el.style.transitionDuration = dur.toFixed(2) + "s";
@@ -300,6 +303,7 @@
   }
 
   function heartFx(p, count) {
+    if (view) { view.hearts(p, count); return; }
     var fx = $("fx");
     for (var i = 0; i < count; i++) (function (i) {
       setTimeout(function () {
@@ -325,8 +329,9 @@
   // The ball and the food bowl are shared. Whichever pet used one last owns it, and only the owner puts it
   // away, so an interrupted pet tidies up after itself without taking a toy another pet is using.
   var ballUser = null, foodUser = null;
+  var ballAt = { shown: false, from: null, to: null, at: 0 };   // where the ball is, for the 3D room
   function putAway(p) {
-    if (ballUser === p) { ballUser = null; $("ball").hidden = true; }
+    if (ballUser === p) { ballUser = null; $("ball").hidden = true; ballAt.shown = false; }
     if (foodUser === p) { foodUser = null; $("food").classList.remove("full"); }
   }
   function engage(p) {
@@ -393,6 +398,7 @@
     var tk = engage(p), ball = $("ball"), s1 = freeSpot(p, 10) || SPOTS.rug, s2 = freeSpot(p, 10) || SPOTS.front;
     function ballTo(s) {
       if (ballUser !== p) return;
+      ballAt = { shown: true, from: ballAt.to || s, to: s, at: performance.now() };
       var bx = Math.round(s.fx * W - 2.5 * U), by = Math.round(floorTop + s.ft * floorH - 4 * U);
       ball.style.zIndex = 10 + Math.round(floorTop + s.ft * floorH) - 1;
       ball.style.transitionDuration = reduce ? "0s" : "1s";
@@ -401,6 +407,7 @@
     respond(p, "play");
     syncPos(p);
     ballUser = p;
+    ballAt = { shown: true, from: null, to: { fx: p.fx, ft: p.ft }, at: 0 };
     ball.style.transitionDuration = "0s"; ball.hidden = false;
     ball.style.transform = "translate3d(" + Math.round(p.fx * W) + "px," + Math.round(footY(p) - 6 * U) + "px,0)";
     void ball.offsetWidth;
@@ -438,39 +445,53 @@
 
   /* ---------- quiet secrets: nothing here is listed, counted or tracked ---------- */
   var windowTaps = [];
-  function tapSecrets(e) {
-    var t = e.target, pet = t.closest && t.closest(".pet");
-    if (pet) {
-      var p = byId(pet.dataset.id), now = Date.now();
+  var TAPS = {
+    pet: function (p) {
+      var now = Date.now();
       if (p !== sel) select(p.def.id);
       else if (!p.busy) ACTS.pet(p);
       p.taps = p.taps.filter(function (x) { return now - x < 3000; }); p.taps.push(now);
       if (p.taps.length >= 5 && !reduce) { p.taps = []; spin(p); }
-      return;
-    }
-    if (t.closest("#window")) {
+    },
+    window: function () {
       var n = Date.now();
       windowTaps = windowTaps.filter(function (x) { return n - x < 4000; }); windowTaps.push(n);
-      if (windowTaps.length >= 3) {
-        windowTaps = [];
-        var b = $("bird"); b.classList.remove("fly"); void b.offsetWidth; b.classList.add("fly");
-        note(addFind(WINDOW_FIND) ? "A bird flew past and left a feather on the sill." : "A bird flew past the window.");
+      if (windowTaps.length < 3) return;
+      windowTaps = [];
+      if (view) view.bird();
+      else { var b = $("bird"); b.classList.remove("fly"); void b.offsetWidth; b.classList.add("fly"); }
+      note(addFind(WINDOW_FIND) ? "A bird flew past and left a feather on the sill." : "A bird flew past the window.");
+    },
+    plant: function () {
+      if (view) view.leaf();
+      else {
+        var lf = document.createElement("span"); lf.className = "float-leaf";
+        lf.style.left = Math.round(W * 0.74) + "px"; lf.style.top = Math.round(H * 0.3) + "px";
+        $("fx").appendChild(lf); setTimeout(function () { if (lf.parentNode) lf.parentNode.removeChild(lf); }, 1900);
       }
-    } else if (t.closest("#plant")) {
-      var lf = document.createElement("span"); lf.className = "float-leaf";
-      lf.style.left = Math.round(W * 0.74) + "px"; lf.style.top = Math.round(H * 0.3) + "px";
-      $("fx").appendChild(lf); setTimeout(function () { if (lf.parentNode) lf.parentNode.removeChild(lf); }, 1900);
       if (addFind("a very small leaf")) note("A leaf drifted down from the plant.");
-    } else if (t.closest("#lamp")) {
-      room.dataset.lamp = room.dataset.lamp === "on" ? "off" : "on";
-    } else if (t.closest("#bed")) {
-      var p2 = sel, tk = engage(p2);
-      goSpot(p2, "bed", function () {
-        if (p2.token !== tk) return;
-        sleep(p2); p2.busy = false; p2.nextAt = Date.now() + rand(40000, 70000);
-        note(p2.def.name + " is having a nap.");
+    },
+    lamp: function () {
+      var lit = view ? view.lampLit() : room.dataset.lamp === "on";
+      room.dataset.lamp = lit ? "off" : "on";
+      if (view) view.refresh();
+    },
+    bed: function () {
+      var p = sel, tk = engage(p);
+      goSpot(p, "bed", function () {
+        if (p.token !== tk) return;
+        sleep(p); p.busy = false; p.nextAt = Date.now() + rand(40000, 70000);
+        note(p.def.name + " is having a nap.");
       });
     }
+  };
+  function tapSecrets(e) {
+    var pet = e.target.closest(".pet");
+    if (pet) { TAPS.pet(byId(pet.dataset.id)); return; }
+    ["window", "plant", "lamp", "bed"].some(function (name) {
+      if (!e.target.closest("#" + name)) return false;
+      TAPS[name](); return true;
+    });
   }
   function spin(p) {
     var i = 0, iv = setInterval(function () { setDir(p, -p.dir); if (++i >= 6) clearInterval(iv); }, 160);
@@ -511,6 +532,7 @@
   function applyRoom() {
     room.dataset.period = periodNow();
     room.dataset.sky = skyNow();
+    if (view) view.refresh();
   }
   // Tiny seasonal details from the visitor's own calendar date.
   function applySeason() {
@@ -522,6 +544,7 @@
     else if (m === 4 || m === 5) ev = "flowers";
     else if ((m === 9 && day >= 22) || m === 10 || m === 11) ev = "leaves";
     room.dataset.event = ev;
+    if (view) view.refresh();
   }
 
   /* ---------- St. Louis weather (Open-Meteo, no key, no geolocation) ---------- */
@@ -549,6 +572,7 @@
     weather = w;
     var c = classify(w.code);
     room.dataset.wx = c[0];
+    if (view) view.refresh();
     $("wx-line").textContent = "St. Louis · " + Math.round(w.temp) + "°F · " + c[1];
   }
   function weatherFailed() { if (!weather) $("wx-line").textContent = "Weather unavailable"; }
@@ -577,6 +601,25 @@
   function updatePaused() {
     paused = document.hidden || !onScreen;
     room.classList.toggle("paused", paused);
+  }
+
+  /* ---------- the 3D room ---------- */
+  // room3d.js draws the same room in 3D over the flat one, which keeps running underneath and stays as the
+  // fallback. If 3D can't start (no WebGL, blocked, data saver) the flat room is simply shown.
+  function open3d() {
+    var data = navigator.connection && navigator.connection.saveData;
+    if (data || !window.WebGL2RenderingContext) return;
+    room.classList.add("opening");
+    var show = function () { room.classList.remove("opening"); };
+    var late = setTimeout(show, 6000);
+    import("/pets/room3d.js").then(function (m) {
+      return m.start({
+        stage: stage, room: room, pets: pets, taps: TAPS, sunTimes: sunTimes,
+        selected: function () { return sel; }, ball: function () { return ballAt; }, foodOut: function () { return !!foodUser; },
+        paused: function () { return paused; }, reduce: function () { return reduce; },
+        lost: function () { view = null; room.classList.remove("is-3d"); }
+      });
+    }).then(function (v) { view = v; room.classList.add("is-3d"); }).catch(function () {}).then(function () { clearTimeout(late); show(); });
   }
 
   /* ---------- go ---------- */
@@ -610,6 +653,7 @@
     setInterval(tick, 1500);
     setInterval(applyRoom, 60000);
     loadWeather();
+    open3d();
     setInterval(function () { if (!paused) loadWeather(); }, TTL);
     window.addEventListener("online", loadWeather);
   }
