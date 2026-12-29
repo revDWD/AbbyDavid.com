@@ -17,7 +17,8 @@ const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v *
 const MIN = 60000;
 
 // Where a spot in pets.js (fx across, ft deep, both 0-1) is in the 3D room.
-const place = (fx, ft) => [(fx - 0.5) * 7.6, mix(-1.75, 1.7, ft)];
+let SIZE = { wide: 10.6, back: -1.75, deep: 4.25 };               // from LAYOUT in pets.js
+const place = (fx, ft) => [(fx - 0.5) * SIZE.wide, SIZE.back + ft * SIZE.deep];
 
 const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 // The "!" and "z" over a pet.
@@ -29,6 +30,7 @@ function glyph(T, text, color) {
 }
 
 export async function start(api) {
+  SIZE = api.size;
   const painting = await image("/assets/pets/room/portrait.jpg" + VERSION);
 
   /* ---------- renderer and camera ---------- */
@@ -70,12 +72,12 @@ export async function start(api) {
   }
 
   /* ---------- the room: 1 unit = 16 pet pixels ---------- */
-  const HALF = 4.6, BACK = -2.4, FRONT = 2.1, TALL = 5.6;
-  const WIN = { x: -2.55, y: 2.2, w: 1.75, h: 1.5 };
+  const HALF = 6.1, BACK = -2.4, FRONT = 3.0, TALL = 5.6;
+  const WIN = { x: -2.9, y: 2.2, w: 1.75, h: 1.5 };
   const lampAt = new T.Vector3(3.76, 1.98, BACK + 0.42);
-  const PLANT = { x: 1.72, y: 1.19, z: BACK + 0.42 }, BED = [place(0.8, 0)[0], place(0, 0.76)[1] - 0.03], where = n => place(api.places[n].fx, api.places[n].ft), FOOD = where("food"), WATER = where("water");
+  const PLANT = { x: 1.72, y: 1.19, z: BACK + 0.42 }, BED = place(0.9, 0.6), where = n => place(api.places[n].fx, api.places[n].ft), FOOD = where("food"), WATER = where("water");
   // Where cats can jump up to, and which way they face there.
-  const PERCH = { sill: { x: WIN.x + 0.05, y: WIN.y - WIN.h / 2 - 0.055, z: BACK + 0.24, face: -0.3 }, cabinet: { x: 2.43, y: 1.19, z: BACK + 0.36, face: -1.45 } };
+  const PERCH = api.perches;
 
   { // unseen screens, so daylight only gets in through the window
     const L = WIN.x - WIN.w / 2, R = WIN.x + WIN.w / 2, B = WIN.y - WIN.h / 2, U = WIN.y + WIN.h / 2, shade = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -297,11 +299,11 @@ export async function start(api) {
         const share = p.moving && !o.p.moving ? 1 : o.p.moving && !p.moving ? 0.1 : 0.6, l = Math.hypot(dx, dz) || 1;
         sx += (dx / l || 0) * near * 1.1 * share; sz += (Math.abs(dz) < 0.05 ? (a.seed > o.seed ? 1 : -1) : dz / l) * near * 0.9 * share;
       }
-      const wet = 1 - Math.hypot((x + a.aside.x + 2.92) / 1.05, (z + a.aside.z - 1.25) / 0.75);        // and stay out of the bowls
+      const wet = 1 - Math.hypot((x + a.aside.x - (FOOD[0] + WATER[0]) / 2) / 1.05, (z + a.aside.z - FOOD[1]) / 0.75);        // and stay out of the bowls
       if (!up && !p.busy && wet > 0) sz -= wet * 1.6;
       if (!up && !p.hand) for (const [bx, bz, w, d] of BLOCKS) { const dx = x + a.aside.x - bx, dz = z + a.aside.z - bz, near = 1 - Math.hypot(dx / w, dz / d); if (near > 0) { sz += (dz > 0 && bz < 1 ? 1 : -1) * near * 0.9; sx += Math.sign(dx) * near * 0.5; } }
       const soon = calm ? 1 : 1 - Math.exp(-dt * 3); a.aside.x += (sx - a.aside.x) * soon; a.aside.z += (sz - a.aside.z) * soon;
-      if (!up) { x = clamp(x + a.aside.x, -3.9, 3.9); z = clamp(z + a.aside.z, -1.6, 1.8); }
+      if (!up) { x = clamp(x + a.aside.x, -5.3, 5.3); z = clamp(z + a.aside.z, -1.6, 2.4); }
       a.at.set(x, floor, z);
       if (a.leap) {                                                // jumping up or down: rise first, or step off first
         const k = clamp((now - a.leap.at) / 700, 0, 1), f = a.leap.from, rise = a.leap.up ? smooth(0, 0.75, k) : smooth(0.25, 1, k), go = a.leap.up ? smooth(0.2, 1, k) : smooth(0, 0.7, k);
@@ -405,8 +407,8 @@ export async function start(api) {
   function probe(e) {
     const hit = find(e), { origin: o, direction: d } = ray.ray; let t = d.y < -0.001 ? (LOW - o.y) / d.y : 1e9;
     if (o.z + d.z * t < DEEP) t = (DEEP - o.z) / d.z;               // past the floor: up in front of the back wall
-    const x = o.x + d.x * t, z = clamp(o.z + d.z * t, DEEP, 1.85);
-    return { ...hit, fx: x / 7.6 + 0.5, ft: (z + 1.75) / 3.45, h: clamp(o.y + d.y * t, LOW, 3) };
+    const x = o.x + d.x * t, z = clamp(o.z + d.z * t, DEEP, 2.5);
+    return { ...hit, fx: x / SIZE.wide + 0.5, ft: (z - SIZE.back) / SIZE.deep, h: clamp(o.y + d.y * t, LOW, 3) };
   }
   window.addEventListener("pointermove", e => {                     // pets notice the pointer
     if (e.target !== canvas || e.pointerType !== "mouse") return;

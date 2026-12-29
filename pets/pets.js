@@ -39,26 +39,39 @@
     { text: "A sunbeam landed right on the floor.", find: "" }
   ];
 
-  // Places pets like to be. fx = across the room (0-1), ft = depth on the floor (0 back wall, 1 front).
+  /* ---- LAYOUT: where everything is, for both rooms ----
+     fx = across the room (0-1), ft = depth on the floor (0 back wall, 1 front). SIZE turns those into 3D units:
+     x = (fx - 0.5) * wide, z = back + ft * deep. A pet is about 1.4 units long. */
+  var SIZE = { wide: 10.6, back: -1.75, deep: 4.25 };
+  // Places pets like to be.
   var SPOTS = {
-    window: { fx: 0.21, ft: 0.1,  pose: "sit" },
-    plant:  { fx: 0.58, ft: 0.12, pose: "sit" },
-    rug:    { fx: 0.48, ft: 0.55, pose: "sit" },
-    bed:    { fx: 0.80, ft: 0.76, pose: "lie" },
-    bowls:  { fx: 0.27, ft: 0.8,  pose: "stand", dir: -1 },
-    front:  { fx: 0.47, ft: 0.88,  pose: "stand" }
+    window: { fx: 0.226, ft: 0.12, pose: "sit" },
+    plant:  { fx: 0.63,  ft: 0.14, pose: "sit" },
+    rug:    { fx: 0.5,   ft: 0.55, pose: "sit" },
+    bed:    { fx: 0.9,   ft: 0.6,  pose: "lie" },
+    bowls:  { fx: 0.195, ft: 0.44, pose: "stand", dir: -1 },
+    front:  { fx: 0.5,   ft: 0.8,  pose: "stand" }
   };
-  // Places cats can jump up to in the 3D room, and where on the floor they jump from.
+  // Places cats can jump up to in the 3D room: where on the floor they jump from (fx, ft), and in 3D units
+  // where they land (x, y, z) and which way they face there.
   var PERCHES = {
-    sill:    { fx: 0.17, ft: 0.2, text: "{n} hopped up on the windowsill." },
-    cabinet: { fx: 0.81, ft: 0.2, text: "{n} hopped up on the cabinet." }
+    sill:     { fx: 0.24, ft: 0.16, x: -2.85, y: 1.395, z: -2.16, face: -0.3,  text: "{n} hopped up on the windowsill." },
+    cabinet:  { fx: 0.73, ft: 0.16, x: 2.43,  y: 1.19,  z: -2.04, face: -1.45, text: "{n} hopped up on the cabinet." },
+    treeLow:  { fx: 0.93, ft: 0.2,  x: 5.35,  y: 0.95,  z: -1.55, face: -2.2,  text: "{n} climbed onto the cat tree." },
+    treeHigh: { fx: 0.93, ft: 0.2,  x: 4.75,  y: 1.85,  z: -1.85, face: -1.2,  text: "{n} climbed to the top of the cat tree." }
   };
   var HOMES = [
-    { fx: 0.31, ft: 0.74, pose: "stand", dir: 1 },
-    { fx: 0.5,  ft: 0.5,  pose: "lie",   dir: 1 },
-    { fx: 0.52, ft: 0.1,  pose: "sit",   dir: -1 },
-    { fx: 0.8,  ft: 0.76, pose: "lie",   dir: -1 }
+    { fx: 0.46, ft: 0.62, pose: "stand", dir: 1 },
+    { fx: 0.74, ft: 0.3,  pose: "lie",   dir: -1 },
+    { fx: 0.27, ft: 0.16, pose: "sit",   dir: 1 },
+    { fx: 0.9,  ft: 0.6,  pose: "lie",   dir: -1 }
   ];
+  // Things to pick up or fill, and where pets stand to eat and drink.
+  var PLACES = {
+    bin: { fx: 0.03, ft: 0.1 }, jug: { fx: 0.095, ft: 0.07 }, water: { fx: 0.03, ft: 0.45 }, food: { fx: 0.105, ft: 0.45 },
+    basket: { fx: 0.42, ft: 0.04 }
+  };
+  var SEATS = { food: [{ fx: 0.195, ft: 0.44 }, { fx: 0.15, ft: 0.66 }], water: [{ fx: 0.05, ft: 0.68 }] };
 
   var HEART = '<svg viewBox="0 0 7 6" shape-rendering="crispEdges" class="HC"><path d="M1 0h2v1h-2zM4 0h2v1h-2zM0 1h7v2h-7zM1 3h5v1h-5zM2 4h3v1h-3zM3 5h1v1h-1z"/></svg>';
 
@@ -99,6 +112,8 @@
   var paused = false;
   var view = null;                          // the 3D room, once it has loaded (see room3d.js)
   var pets = [], sel = null;
+  // What the 3D camera should show: mode "room" (all of it), "pet" (close on focus.pet), "play" (the open rug) or "food" (the bowls).
+  var focus = { mode: "room", pet: null };
 
   function measure() {
     W = stage.clientWidth; H = stage.clientHeight;
@@ -280,7 +295,7 @@
       if (!spotTaken(p, name)) goSpot(p, name, function () {
         if (Math.random() < 0.5) note(p.def.name + " " + { rug: "is checking out the rug.", plant: "is looking at the plant.", bowls: "is visiting the bowls." }[name]);
       });
-    } else if (act === "perch") jumpUp(p, pick(["sill", "cabinet"]));
+    } else if (act === "perch") jumpUp(p, pick(Object.keys(PERCHES)));
     else if (act === "buddy") buddy(p);
     else if (act === "snack") { if (helpings() > 0 && seatFree("food", 0)) meal(p, "food", 0); }
     else if (act === "drink") { if (seatFree("water", 0)) meal(p, "water", 0); }
@@ -407,14 +422,8 @@
   /* ---------- things to pick up: the scoop, the water jug, the ball and the feather wand ----------
      `tool` is what the visitor is holding. It is picked up by dragging or tapping (see "hands" below) or by the
      buttons, which play the same thing out on their own (mode "auto"). fx and ft are where it is in the room, h how high. */
-  var PLACES = {
-    bin: { fx: 0.14, ft: 0.4 }, jug: { fx: 0.055, ft: 0.42 }, water: { fx: 0.072, ft: 0.87 }, food: { fx: 0.16, ft: 0.87 },
-    basket: { fx: 0.625, ft: 0.94 }
-  };
   var HOME = { scoop: "bin", jug: "jug", ball: "basket", wand: "basket" };
   var GOES = { scoop: "food", jug: "water" };
-  // Where pets stand to eat and drink.
-  var SEATS = { food: [{ fx: 0.27, ft: 0.8 }, { fx: 0.215, ft: 0.62 }], water: [{ fx: 0.115, ft: 0.63 }] };
   var bowl = { food: 0, water: 0.55 };      // helpings of food (a scoop is two), and how full the water is (0-1)
   var queue = [];                           // pets waiting for a place at the food bowl
   var tool = null, toolTimer = 0, autoTimers = [];
@@ -422,7 +431,7 @@
   var ballUser = null, ballTimer = 0;
   var ballAt = { shown: false, from: null, to: null, at: 0, ms: 1000, carry: null };
 
-  function unitsApart(a, b) { return Math.sqrt(Math.pow((a.fx - b.fx) * 7.6, 2) + Math.pow((a.ft - b.ft) * 3.45, 2)); }
+  function unitsApart(a, b) { return Math.sqrt(Math.pow((a.fx - b.fx) * SIZE.wide, 2) + Math.pow((a.ft - b.ft) * SIZE.deep, 2)); }
   // The held thing's position this instant, part way through a move included.
   function toolNow() {
     if (!tool) return null;
@@ -1030,7 +1039,7 @@
     import("/pets/room3d.js" + VERSION).then(function (m) {
       return m.start({
         stage: stage, room: room, pets: pets, taps: TAPS, sunTimes: sunTimes,
-        selected: function () { return sel; }, ball: function () { return ballAt; }, tool: toolNow, bowl: bowl, places: PLACES,
+        selected: function () { return sel; }, ball: function () { return ballAt; }, tool: toolNow, bowl: bowl, places: PLACES, size: SIZE, perches: PERCHES, focus: function () { return focus; },
         paused: function () { return paused; }, reduce: function () { return reduce; },
         found: function () { return state.found; },
         portrait: function (id, picture) {  // buttons show the 3D pets too
