@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/styles.css">
   <script src="/theme.js" defer></script>
-  <link rel="stylesheet" href="/pets/pets.css?v=3">
+  <link rel="stylesheet" href="/pets/pets.css?v=4">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -57,7 +57,7 @@
           <section class="room" id="room" data-period="day" data-sky="day" data-wx="clear" data-season="summer" data-event="" aria-label="The pets' room">
             <div class="stage" id="stage" aria-hidden="true">
               <div class="wall"></div><div class="stripes"></div><div class="floor"></div><div class="planks"></div><div class="baseboard"></div>
-              <div class="window" id="window">
+              <div class="window" id="window" data-thing="window">
                 <div class="sky"></div><div class="stars"></div>
                 <span class="sun"></span><span class="moon"></span>
                 <span class="tree"></span><span class="hill"></span>
@@ -70,20 +70,23 @@
               <div class="frame"></div>
               <div class="shelf">
                 <span class="board"></span>
-                <span class="plant" id="plant"><i class="leafy"></i><i class="bloom b1"></i><i class="bloom b2"></i><i class="bloom b3"></i><i class="pot"></i></span>
-                <span class="lamp" id="lamp"><i class="shade"></i><i class="stem"></i></span>
+                <span class="plant" id="plant" data-thing="plant"><i class="leafy"></i><i class="bloom b1"></i><i class="bloom b2"></i><i class="bloom b3"></i><i class="pot"></i></span>
+                <span class="lamp" id="lamp" data-thing="lamp"><i class="shade"></i><i class="stem"></i></span>
                 <span class="wagon" aria-hidden="true"><i class="cover"></i><i class="body"></i><i class="wheel"></i><i class="wheel w2"></i></span>
               </div>
               <div class="lights"></div>
               <div class="glow"></div>
               <div class="beam"></div>
               <div class="rug"></div><div class="rug-shade"></div>
-              <div class="bed" id="bed"></div>
-              <div class="bowls"><span class="bowl water"></span><span class="bowl food" id="food"><i></i></span></div>
+              <div class="bed" id="bed" data-thing="bed"></div>
+              <span class="jug" data-thing="jug"></span><span class="bin" data-thing="scoop"><i></i></span>
+              <div class="bowls"><span class="bowl water" id="water" data-thing="water"></span><span class="bowl food" id="food" data-thing="food"><i></i></span></div>
+              <span class="basket"><i class="wandhome" data-thing="wand"></i><i class="toyball" id="toyball" data-thing="ball"></i><i class="weave" data-thing="ball"></i></span>
               <span class="leaf l1"></span><span class="leaf l2"></span><span class="leaf l3"></span>
               <span class="pumpkin"></span>
               <div class="tint"></div>
-              <span class="ball" id="ball" hidden></span>
+              <span class="ball" id="ball" data-thing="loose" hidden></span>
+              <span class="held" id="held" hidden><i></i></span>
               <div class="fx" id="fx"></div>
             </div>
           </section>
@@ -98,9 +101,12 @@
               </div>
               <div class="actions" id="actions">
                 <button type="button" data-act="pet">Pet</button>
-                <button type="button" data-act="feed">Feed</button>
-                <button type="button" data-act="play">Play</button>
+                <button type="button" data-act="food">Food</button>
+                <button type="button" data-act="water">Water</button>
+                <button type="button" data-act="ball">Ball</button>
+                <button type="button" data-act="wand">Feather</button>
               </div>
+              <p class="how">Reach into the room: scoop food into the bowl, throw the ball, wave the feather, or stroke a pet. The buttons do the same.</p>
               <p class="say" id="say" role="status" aria-live="polite"></p>
               <p class="ambient" id="note"></p>
               <img class="photo" id="photo" hidden alt="" width="160" height="160">
@@ -132,6 +138,6 @@
   </footer>
 
   <!-- When anything in /pets/ changes, raise both ?v= numbers (here and on pets.css) so visitors get it right away. -->
-  <script src="/pets/pets.js?v=3" defer></script>
+  <script src="/pets/pets.js?v=4" defer></script>
 </body>
 </html>

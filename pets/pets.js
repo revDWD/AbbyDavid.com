@@ -1,4 +1,4 @@
-/* The pets' living room. Plain JavaScript, no libraries, no backend.
+/* The pets' living room: what the pets do, and what visitors can do with them. Plain JavaScript, no backend.
    Visitors' data lives only in their own browser (localStorage).
 
    To change a pet's photo: replace /assets/pets/photos/<name>.jpg (square, no location data) or set `photo` below.
@@ -28,11 +28,11 @@
   var SCRAPBOOK = FINDS.concat([WINDOW_FIND], EVENT_FINDS);
 
   var LINES = {
-    dog: { pet: ["{n} wags and wags.", "{n} leans into your hand."], feed: ["Crunch.", "{n} finished that in no time."], play: ["{n} chases the ball.", "{n} pounces on it."] },
-    cat: { pet: ["{n} leans in.", "{n} starts purring."], feed: ["Crunch.", "{n} finished that in no time."], play: ["{n} bats the ball.", "{n} pounces on it."] }
+    dog: { pet: ["{n} wags and wags.", "{n} leans into your hand."], feed: ["Crunch.", "{n} finished that in no time."], drink: ["Lap, lap, lap.", "{n} had a good long drink."], play: ["{n} catches up with the ball.", "{n} pounces on it."] },
+    cat: { pet: ["{n} leans in.", "{n} starts purring."], feed: ["Crunch.", "{n} finished that in no time."], drink: ["Lap, lap, lap.", "{n} had a good long drink."], play: ["{n} creeps up on the ball.", "{n} lines up a pounce."] }
   };
   // Said the moment a button is pressed, while the pet is still on its way over.
-  var ON_THE_WAY = { pet: "{n} is on the way.", feed: "{n} heads for the bowl.", play: "{n} spots the ball." };
+  var ON_THE_WAY = { pet: "{n} is on the way." };
   var EVENTS = [
     { text: "A leaf blew in through the window.", find: "a very small leaf" },
     { text: "Something tiny rolled out from under the bed.", find: "a smooth pebble" },
@@ -46,7 +46,7 @@
     rug:    { fx: 0.48, ft: 0.55, pose: "sit" },
     bed:    { fx: 0.80, ft: 0.76, pose: "lie" },
     bowls:  { fx: 0.27, ft: 0.8,  pose: "stand", dir: -1 },
-    front:  { fx: 0.5,  ft: 0.9,  pose: "stand" }
+    front:  { fx: 0.42, ft: 0.86,  pose: "stand" }
   };
   // Places cats can jump up to in the 3D room, and where on the floor they jump from.
   var PERCHES = {
@@ -54,7 +54,7 @@
     cabinet: { fx: 0.81, ft: 0.2, text: "{n} hopped up on the cabinet." }
   };
   var HOMES = [
-    { fx: 0.24, ft: 0.72, pose: "stand", dir: 1 },
+    { fx: 0.31, ft: 0.74, pose: "stand", dir: 1 },
     { fx: 0.5,  ft: 0.5,  pose: "lie",   dir: 1 },
     { fx: 0.52, ft: 0.1,  pose: "sit",   dir: -1 },
     { fx: 0.8,  ft: 0.76, pose: "lie",   dir: -1 }
@@ -116,9 +116,11 @@
   function jump(p) { p.el.style.transitionDuration = "0s"; place(p); setZ(p); }
 
   /* ---------- pets ---------- */
+  // Poses only the 3D pets have, and the nearest pixel one for the flat room.
+  var FLAT = { arch: "happy", reach: "happy", pounce: "happy", stalk: "lie", roll: "lie" };
   function setPose(p, pose) {
     p.pose = pose;
-    p.px.dataset.pose = pose;
+    p.px.dataset.pose = FLAT[pose] || pose;
     p.asleep = false; p.el.classList.remove("asleep");
   }
   function setDir(p, d) { p.dir = d; p.px.style.setProperty("--r", d > 0 ? 0 : 1); }
@@ -141,18 +143,25 @@
   }
   function byId(id) { for (var i = 0; i < pets.length; i++) if (pets[i].def.id === id) return pets[i]; return pets[0]; }
 
-  // Where a pet is right now (mid-walk included), read back from the screen.
-  function syncPos(p) {
-    var r = p.el.getBoundingClientRect(), s = stage.getBoundingClientRect();
-    p.fx = (r.left + r.width / 2 - s.left) / W;
-    p.ft = Math.max(0.1, Math.min(0.95, (r.top + 22 * U - s.top - floorTop) / floorH));
+  // Where a pet is right now (mid-walk included), read back from the screen. peek: note it in p.spot, change nothing.
+  function syncPos(p, peek) {
+    var r = p.el.getBoundingClientRect(), s = stage.getBoundingClientRect(), to = peek ? (p.spot = {}) : p;
+    to.fx = (r.left + r.width / 2 - s.left) / W;
+    to.ft = Math.max(0.1, Math.min(0.95, (r.top + 22 * U - s.top - floorTop) / floorH));
+  }
+  function stop(p) {                        // halt right here
+    clearTimeout(p.timer);
+    if (p.moving && p.walk) { syncPos(p); jump(p); }
+    p.moving = false;
   }
 
-  function walkTo(p, fx, ft, done) {
+  // how: { speed: times walking pace, ms: exact time to take, pose: what it looks like on the way }
+  function walkTo(p, fx, ft, done, how) {
+    how = how || {};
     clearTimeout(p.timer);
     if (p.perch) {                          // jump down first
       p.perch = ""; p.walk = null; p.moving = true;
-      p.timer = setTimeout(function () { p.moving = false; walkTo(p, fx, ft, done); }, reduce ? 0 : 750);
+      p.timer = setTimeout(function () { p.moving = false; walkTo(p, fx, ft, done, how); }, reduce ? 0 : 750);
       return;
     }
     var half = 16 * U / W;
@@ -169,10 +178,9 @@
       p.timer = setTimeout(function () { if (done) done(); }, 0);
       return;
     }
-    var dur = Math.max(0.5, dist / (U * 18));
+    var dur = how.ms ? how.ms / 1000 : Math.max(0.5 / (how.speed || 1), dist / (U * 18 * (how.speed || 1)));
     p.walk = { fx: from.fx, ft: from.ft, at: performance.now(), ms: dur * 1000 };
-    p.moving = true; p.asleep = false; p.el.classList.remove("asleep");
-    p.pose = "walk"; p.px.dataset.pose = "walk";
+    p.moving = true; setPose(p, how.pose || "walk");
     p.el.style.transitionDuration = dur.toFixed(2) + "s";
     var now = p.el.getBoundingClientRect().bottom - stage.getBoundingClientRect().top;
     p.el.style.zIndex = 10 + Math.round(Math.max(footY(p), now));
@@ -189,7 +197,7 @@
         if (o === p || o.perch) return true;
         var dx = (s.fx - o.fx) * W, dy = (s.ft - o.ft) * floorH * 1.6;
         return Math.sqrt(dx * dx + dy * dy) > 26 * U;
-      });
+      }) && unitsApart(s, PLACES.basket) > 1 && unitsApart(s, PLACES.bin) > 0.9;
       if (ok) return s;
       best = s;
     }
@@ -247,11 +255,12 @@
     var movers = pets.filter(function (o) { return o.moving; }).length;
     var table = [["nothing", 3], ["sit", 2], ["lie", night ? 3 : 2], ["sleep", night ? 4 : 1], ["look", 2],
                  ["wander", night ? 1.5 : 3], ["window", 1.5], ["sniff", 1.5], ["buddy", 1.5],
+                 ["snack", bowl.food > 0 ? 4 : 0], ["drink", 0.6],
                  ["perch", view && p.def.species === "cat" ? 2 : 0]];
     var total = table.reduce(function (a, r) { return a + r[1]; }, 0), roll = Math.random() * total, act = "nothing";
     for (var i = 0; i < table.length; i++) { roll -= table[i][1]; if (roll <= 0) { act = table[i][0]; break; } }
     if (p.perch) act = Math.random() < 0.5 ? "wander" : p.perch === "sill" && act === "lie" ? "lie" : "sit";   // stay up a while, or come down
-    var travels = act === "wander" || act === "perch" || act === "window" || act === "sniff" || act === "buddy";
+    var travels = act === "wander" || act === "perch" || act === "window" || act === "sniff" || act === "buddy" || act === "snack" || act === "drink";
     if (travels && movers >= 2) act = "nothing";
     p.nextAt = now + (Math.random() < 0.3 ? rand(20000, 40000) : rand(6000, 18000));
 
@@ -273,6 +282,8 @@
       });
     } else if (act === "perch") jumpUp(p, pick(["sill", "cabinet"]));
     else if (act === "buddy") buddy(p);
+    else if (act === "snack") { if (seatFree("food", 0)) meal(p, "food", 0); }
+    else if (act === "drink") { if (seatFree("water", 0)) meal(p, "water", 0); }
   }
 
   function buddy(p) {
@@ -318,8 +329,9 @@
     Array.prototype.forEach.call($("chips").children, function (b) { b.setAttribute("aria-pressed", b.dataset.id === sel.def.id ? "true" : "false"); });
     var n = sel.def.name;
     $("who").textContent = n; $("kind").textContent = sel.def.kind;
-    var labels = { pet: "Pet " + n, feed: "Feed " + n, play: "Play with " + n };
-    Array.prototype.forEach.call($("actions").children, function (b) { b.setAttribute("aria-label", labels[b.dataset.act]); });
+    var labels = { pet: "Pet " + n, food: "Food: pour a scoop for " + n, water: "Water: top up the bowl for " + n, ball: "Ball: throw it for " + n };
+    Array.prototype.forEach.call($("actions").children, function (b) { if (labels[b.dataset.act]) b.setAttribute("aria-label", labels[b.dataset.act]); });
+    setButtons();
     $("say").textContent = "";
     var ph = $("photo");
     if (sel.def.photo) { ph.src = sel.def.photo; ph.alt = "Photo of " + n; ph.hidden = false; } else { ph.hidden = true; ph.removeAttribute("src"); }
@@ -351,47 +363,366 @@
     if (left.length && Math.random() < 0.16) { var f = pick(left); addFind(f); return " " + p.def.name + " turned up " + f + "."; }
     return "";
   }
-  // The ball and the food bowl are shared. Whichever pet used one last owns it, and only the owner puts it
-  // away, so an interrupted pet tidies up after itself without taking a toy another pet is using.
-  var ballUser = null, foodUser = null;
-  var ballAt = { shown: false, from: null, to: null, at: 0 };   // where the ball is, for the 3D room
+  // A pet that is called away leaves the ball, the bowl or the feather behind.
   function putAway(p) {
-    if (ballUser === p) { ballUser = null; $("ball").hidden = true; ballAt.shown = false; }
-    if (foodUser === p) { foodUser = null; $("food").classList.remove("full"); }
+    if (ballUser === p) { ballUser = null; if (ballAt.carry) { syncPos(p, true); rollBall(null, p.spot, 0); } restBall(); }
+    p.meal = ""; p.hunt = null; p.stroked = false; p.hand = null;
   }
   function engage(p) {
     putAway(p);
-    p.token++; p.busy = true; clearTimeout(p.timer);
+    p.token++; p.busy = true; stop(p);
     p.el.classList.remove("hop", "munch");
     setPose(p, "stand");
     return p.token;
   }
-  function release(p, tk) {
+  function release(p, tk, pose) {
     if (p.token !== tk) return;
     putAway(p);
     p.busy = false; p.nextAt = Date.now() + rand(10000, 25000);
-    setPose(p, "sit");
+    setPose(p, pose || "sit");
   }
-  function cheer(p, kind) {
+  function cheer(p, kind, line) {
     var n = p.def.name, a = state.pets[p.def.id] || 0;
     if (a < MAX_HEARTS) state.pets[p.def.id] = a + 1;
     state.last = Date.now(); save();
     if (p === sel) renderHearts();
-    $("say").textContent = pick(LINES[p.def.species][kind]).replace("{n}", n) + maybeFind(p);
+    $("say").textContent = (line || pick(LINES[p.def.species][kind])).replace("{n}", n) + maybeFind(p);
     if (Math.random() < 0.08) { var ev = pick(EVENTS); note(ev.text); if (ev.find) addFind(ev.find); }
   }
   // Answers a button press right away; the hearts and the rest follow once the pet arrives.
   function respond(p, kind) {
     $("say").textContent = ON_THE_WAY[kind].replace("{n}", p.def.name);
+    perk(p);
+  }
+  function perk(p) {                        // the "!" over its head
     p.el.classList.remove("perked"); void p.el.offsetWidth; p.el.classList.add("perked");
-    clearTimeout(p.perk);
-    p.perk = setTimeout(function () { p.el.classList.remove("perked"); }, 900);
+    clearTimeout(p.perkTimer);
+    p.perkTimer = setTimeout(function () { p.el.classList.remove("perked"); }, 900);
   }
   function hop(p, ms) {
     setPose(p, "happy"); p.el.classList.add("hop");
     setTimeout(function () { p.el.classList.remove("hop"); }, ms || 1100);
   }
 
+  /* ---------- things to pick up: the scoop, the water jug, the ball and the feather wand ----------
+     `tool` is what the visitor is holding. It is picked up by dragging or tapping (see "hands" below) or by the
+     buttons, which play the same thing out on their own (mode "auto"). fx and ft are where it is in the room, h how high. */
+  var PLACES = {
+    bin: { fx: 0.14, ft: 0.4 }, jug: { fx: 0.055, ft: 0.42 }, water: { fx: 0.072, ft: 0.87 }, food: { fx: 0.16, ft: 0.87 },
+    basket: { fx: 0.625, ft: 0.94 }
+  };
+  var HOME = { scoop: "bin", jug: "jug", ball: "basket", wand: "basket" };
+  var GOES = { scoop: "food", jug: "water" };
+  // Where pets stand to eat and drink.
+  var SEATS = { food: [{ fx: 0.27, ft: 0.8 }, { fx: 0.215, ft: 0.62 }], water: [{ fx: 0.115, ft: 0.63 }] };
+  var bowl = { food: 0, water: 0.55 };      // helpings of food (a scoop is two), and how full the water is (0-1)
+  var queue = [];                           // pets waiting for a place at the food bowl
+  var tool = null, toolTimer = 0, autoTimers = [];
+  // The ball belongs to the pet chasing it, and only that pet puts it down. ballAt is where it is, for the 3D room.
+  var ballUser = null, ballTimer = 0;
+  var ballAt = { shown: false, from: null, to: null, at: 0, ms: 1000, carry: null };
+
+  function unitsApart(a, b) { return Math.sqrt(Math.pow((a.fx - b.fx) * 7.6, 2) + Math.pow((a.ft - b.ft) * 3.45, 2)); }
+  // The held thing's position this instant, part way through a move included.
+  function toolNow() {
+    if (!tool) return null;
+    var k = tool.ms ? Math.max(0, Math.min(1, (performance.now() - tool.at) / tool.ms)) : 1, f = tool.from, e = k * k * (3 - 2 * k);
+    var mid = function (a, b) { return a + (b - a) * e; };
+    return { kind: tool.kind, fx: mid(f.fx, tool.fx), ft: mid(f.ft, tool.ft), h: mid(f.h, tool.h) + Math.sin(e * Math.PI) * (tool.arc || 0),
+             pour: tool.pourAt ? Math.min(1, (performance.now() - tool.pourAt) / POUR) : -1, spent: tool.spent };
+  }
+  function moveTool(fx, ft, h, ms, arc) {
+    var n = toolNow();
+    tool.from = { fx: n.fx, ft: n.ft, h: n.h }; tool.fx = fx; tool.ft = ft; tool.h = h; tool.ms = reduce ? 0 : ms || 0; tool.arc = arc || 0; tool.at = performance.now();
+    drawHeld();
+  }
+  // The flat room's held thing. The 3D room draws its own.
+  function drawHeld() {
+    var el = $("held"); el.hidden = !tool;
+    ["scoop", "jug", "ball", "wand"].forEach(function (k) { stage.classList.toggle("holds-" + k, !!tool && tool.kind === k); });
+    $("toyball").hidden = ballAt.shown || (!!tool && tool.kind === "ball");
+    if (!tool) return;
+    el.dataset.kind = tool.kind; el.classList.toggle("pouring", !!tool.pourAt);
+    el.style.transitionDuration = tool.ms + "ms";
+    el.style.transform = "translate3d(" + Math.round(tool.fx * W) + "px," + Math.round(floorTop + tool.ft * floorH - tool.h * 16 * U) + "px,0)";
+  }
+  var POUR = 1100;
+  var HINTS = { scoop: "Tap the food bowl to pour.", jug: "Tap the water bowl to pour.", ball: "Tap where to throw it.", wand: "Wave it about. Tap the basket to put it back." };
+
+  function take(kind, mode, chosen) {
+    if (tool && tool.pourAt) return false;
+    dropTool();
+    if (kind === "ball") freeBall();
+    var home = kind === "ball" && ballAt.shown && ballAt.to ? ballAt.to : PLACES[HOME[kind]], low = kind === "ball" ? 0.25 : 0.4;
+    tool = { kind: kind, mode: mode, fx: home.fx, ft: home.ft, h: low, from: { fx: home.fx, ft: home.ft, h: low }, at: 0, ms: 0 };
+    if (kind === "ball") { clearTimeout(ballTimer); ballAt.shown = false; $("ball").hidden = true; }
+    moveTool(home.fx, home.ft, kind === "ball" ? 0.55 : 0.85, 220);
+    if (kind === "wand") startHunt(chosen);
+    else pets.forEach(function (p) { if (!p.busy && !p.asleep && (kind === "scoop" || kind === "ball")) perk(p); });
+    restTool();
+    return true;
+  }
+  // Anything left hanging in the air goes home by itself after a while.
+  function restTool() { clearTimeout(toolTimer); if (tool && tool.mode !== "auto") toolTimer = setTimeout(goHome, 25000); }
+  function dropTool() {
+    autoTimers.forEach(clearTimeout); autoTimers = []; clearTimeout(toolTimer);
+    if (tool && tool.kind === "wand") endHunt();
+    tool = null; drawHeld(); setButtons();
+  }
+  function goHome() {
+    if (!tool || tool.leaving) return;
+    var t = tool, home = PLACES[HOME[t.kind]];
+    if (t.kind === "wand") endHunt();
+    t.leaving = true; clearTimeout(toolTimer);
+    moveTool(home.fx, home.ft, 0.4, 380);
+    setTimeout(function () { if (tool === t) dropTool(); }, reduce ? 0 : 380);
+  }
+  function setButtons() {
+    var b = document.querySelector('#actions [data-act="wand"]'); if (!b) return;
+    var out = !!tool && tool.kind === "wand";
+    b.textContent = out ? "Put away" : "Feather"; b.setAttribute("aria-label", out ? "Put the feather wand away" : "Wave the feather wand for " + sel.def.name);
+  }
+  function auto(fn, ms) { autoTimers.push(setTimeout(fn, ms)); }
+
+  /* ---- food and water ---- */
+  function pour(done) {
+    var t = tool, to = PLACES[GOES[t.kind]], food = t.kind === "scoop";
+    if (t.pourAt || t.spent) return;
+    clearTimeout(toolTimer);
+    moveTool(to.fx + (food ? 0.02 : 0.085), to.ft, food ? 0.16 : 0.4, 200);
+    setTimeout(function () {
+      if (tool !== t) return;
+      t.pourAt = performance.now(); drawHeld();
+      setTimeout(function () {
+        if (food) bowl.food = Math.min(4, bowl.food + 2); else bowl.water = 1;
+        showBowls();
+      }, reduce ? 0 : POUR * 0.5);
+      setTimeout(function () {
+        if (tool !== t) return;
+        t.pourAt = 0; t.spent = true; goHome();
+        call(food ? "food" : "water", done);
+      }, reduce ? 50 : POUR);
+    }, reduce ? 0 : 210);
+  }
+  function showBowls() { $("food").classList.toggle("full", bowl.food > 0); $("water").style.setProperty("--level", bowl.water.toFixed(2)); }
+  // Who comes: the chosen pet first, then whoever is awake and closest. Sleeping pets are left to sleep.
+  function call(kind, chosen) {
+    var at = PLACES[kind];
+    var free = pets.filter(function (p) { return p !== chosen && !p.busy && !p.asleep; }).sort(function (a, b) {
+      return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || unitsApart(a, at) - unitsApart(b, at);
+    });
+    var list = chosen ? [chosen].concat(free) : free;
+    if (!list.length) list = [sel];
+    if (kind === "water") { sip(list[0]); return; }
+    var first = list[0].def.name;
+    queue = list; serve();
+    $("say").textContent = (queue.length ? "Everyone heard that. " : "") + first + " heads for the bowl.";
+  }
+  function moveOn(p) { var s = freeSpot(p, 14); walkTo(p, s.fx, s.ft, function () { settle(p); }); }
+  function seatFree(kind, i) { return !pets.some(function (p) { return p.meal === kind && p.seat === i; }); }
+  function serve() {
+    var eating = pets.filter(function (p) { return p.meal === "food"; }).length;
+    for (var i = 0; i < SEATS.food.length; i++) {
+      while (queue.length && (queue[0].meal || queue[0].stroked || queue[0].hunt || queue[0].asleep)) queue.shift();
+      if (!queue.length || bowl.food - eating <= 0) return;
+      if (seatFree("food", i)) { eating++; meal(queue.shift(), "food", i, true); }
+    }
+  }
+  function sip(p) { if (seatFree("water", 0)) { $("say").textContent = p.def.name + " comes over for a drink."; meal(p, "water", 0, true); } }
+  function meal(p, kind, seat, happy) {
+    var tk = engage(p), s = SEATS[kind][seat];
+    p.meal = kind; p.seat = seat; perk(p);
+    makeRoom(p, s.fx, s.ft);
+    walkTo(p, s.fx, s.ft, function () {
+      if (p.token !== tk) return;
+      setDir(p, -1); setPose(p, "stand"); p.el.classList.add("munch");
+      setTimeout(function () {
+        if (p.token !== tk) return;
+        if (kind === "food") bowl.food = Math.max(0, bowl.food - 1); else bowl.water = Math.max(0.3, bowl.water - 0.2);
+        showBowls();
+        if (happy) cheer(p, kind === "food" ? "feed" : "drink");
+        p.el.classList.remove("munch"); release(p, tk);
+        if (kind === "food") moveOn(p);      // leave the bowl free
+        serve();
+      }, reduce ? 800 : 2600);
+    });
+  }
+
+  /* ---- the ball ---- */
+  function showBall(ms) {
+    var ball = $("ball"), t = ballAt.to; ball.hidden = false;
+    ball.style.zIndex = 9 + Math.round(floorTop + t.ft * floorH);
+    ball.style.transitionDuration = (reduce ? 0 : ms) + "ms";
+    ball.style.transform = "translate3d(" + Math.round(t.fx * W - 2.5 * U) + "px," + Math.round(floorTop + t.ft * floorH - 4 * U) + "px,0)";
+  }
+  function rollBall(from, to, ms, carry) {
+    clearTimeout(ballTimer);
+    var start = !ballAt.shown && from;
+    if (start) { ballAt.to = from; showBall(0); void $("ball").offsetWidth; }
+    ballAt = { shown: true, from: from, to: to, at: performance.now(), ms: ms, carry: carry || null };
+    showBall(ms); drawHeld();
+  }
+  function restBall() {                     // left alone, it goes back in the basket
+    clearTimeout(ballTimer);
+    ballTimer = setTimeout(function () { if (ballUser) return; ballAt.shown = false; $("ball").hidden = true; drawHeld(); }, 25000);
+  }
+  function freeBall() {                     // whoever has the ball gives it up
+    var p = ballUser; if (!p) return;
+    if (ballAt.carry) { syncPos(p); ballAt.to = { fx: p.fx, ft: p.ft }; ballAt.carry = null; }
+    ballUser = null; stop(p); release(p, p.token);
+  }
+  function throwBall(to, chosen) {
+    var n = toolNow();
+    dropTool();
+    to = { fx: Math.max(0.08, Math.min(0.92, to.fx)), ft: Math.max(0.14, Math.min(0.92, to.ft)) };
+    if (Math.abs(to.fx - PLACES.basket.fx) < 0.09 && to.ft > 0.74) to.ft = 0.7;      // not on top of the basket
+    if (Math.abs(to.fx - PLACES.bin.fx) < 0.1 && Math.abs(to.ft - PLACES.bin.ft) < 0.16) to.ft = 0.62;
+    var ms = 700 + Math.min(700, unitsApart(n, to) * 170);
+    rollBall({ fx: n.fx, ft: n.ft, h: n.h }, to, ms);
+    var free = pets.filter(function (p) { return !p.busy && !p.asleep && !p.perch; }).sort(function (a, b) { return unitsApart(a, to) - unitsApart(b, to); });
+    var p = chosen || (free.indexOf(sel) >= 0 ? sel : free[0]);
+    if (!p) { restBall(); return; }
+    chase(p, to);
+    var watcher = free.filter(function (o) { return o !== p; })[0];
+    if (watcher) {
+      setDir(watcher, to.fx > watcher.fx ? 1 : -1);
+      if (watcher.pose !== "lie") setPose(watcher, "sit");
+      watcher.nextAt = Math.max(watcher.nextAt, Date.now() + 9000);
+      note(watcher.def.name + " watches " + p.def.name + " play.");
+    }
+  }
+  function beside(p, s) { return s.fx + (p.fx > s.fx ? 1 : -1) * 11 * U / W; }
+  function chase(p, to) {
+    var tk = engage(p); ballUser = p; perk(p);
+    $("say").textContent = p.def.name + " runs after the ball.";
+    var fast = { speed: 2 }, done = function () {
+      if (p.token !== tk) return;
+      setDir(p, ballAt.to.fx > p.fx ? 1 : -1); hop(p, 1100); restBall(); ballUser = null;
+      setTimeout(function () { release(p, tk); }, 2200);
+    };
+    walkTo(p, beside(p, to), to.ft, function () {
+      if (p.token !== tk) return;
+      if (p.def.species === "dog") {        // brings it back to the front of the room
+        var back = { fx: rand(0.34, 0.46), ft: 0.88 };
+        cheer(p, "play"); rollBall(to, back, Math.max(500, unitsApart(to, back) * 420), p);
+        makeRoom(p, back.fx, back.ft);
+        walkTo(p, beside(p, back), back.ft, function () {
+          if (p.token !== tk) return;
+          rollBall({ fx: back.fx, ft: back.ft, h: 0.3 }, back, 400); done();
+        }, { speed: 1.3 });
+        return;
+      }
+      cheer(p, "play"); setPose(p, "stalk");       // cats creep, then pounce and bat it along
+      setTimeout(function () {
+        if (p.token !== tk) return;
+        walkTo(p, to.fx, to.ft, function () {
+          if (p.token !== tk) return;
+          var next = { fx: Math.max(0.1, Math.min(0.9, to.fx + rand(0.1, 0.2) * p.dir)), ft: Math.max(0.2, Math.min(0.72, to.ft + rand(-0.15, 0.15))) };
+          setPose(p, "stand"); rollBall(to, next, 800);
+          walkTo(p, beside(p, next), next.ft, done, fast);
+        }, { ms: 360, pose: "pounce" });
+      }, reduce ? 0 : 900);
+    }, fast);
+  }
+
+  /* ---- the feather wand ---- */
+  var hunters = [], huntTimer = 0;
+  function startHunt(chosen) {
+    var near = pets.filter(function (p) { return p !== chosen && !p.busy && !p.asleep; }).sort(function (a, b) { return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || (a.def.species === "cat" ? 0 : 1) - (b.def.species === "cat" ? 0 : 1); });
+    hunters = (chosen ? [chosen] : []).concat(near).slice(0, 2);
+    if (!hunters.length) hunters = [sel];
+    hunters.forEach(function (p) { join(p); });
+    clearInterval(huntTimer); huntTimer = setInterval(hunt, 160);
+    $("say").textContent = hunters.map(function (p) { return p.def.name; }).join(" and ") + (hunters.length > 1 ? " have" : " has") + " spotted the feather.";
+  }
+  function join(p) { engage(p); p.hunt = { at: Date.now() + rand(900, 1600), goal: null, won: false }; perk(p); }
+  function hunt() {
+    if (paused || !tool || tool.kind !== "wand") return;
+    var f = toolNow(), now = Date.now();
+    hunters.forEach(function (p, i) {
+      var h = p.hunt; if (!h || p.pose === "pounce") return;
+      if (p.moving && !p.walk) return;                           // still jumping down
+      if (p.moving) syncPos(p, true);
+      var here = p.moving ? p.spot : p, d = unitsApart(here, f), side = here.fx > f.fx ? 1 : -1;
+      if (hunters.length > 1) side = i ? 1 : -1;                 // one on each side
+      var goal = { fx: Math.max(0.09, Math.min(0.91, f.fx + side * 0.125)), ft: Math.max(0.12, Math.min(0.92, f.ft)) };
+      if (h.back && now > h.back && !p.moving) {                 // after a pounce, back off to its own side
+        h.back = 0; h.goal = goal;
+        walkTo(p, goal.fx, goal.ft, function () { if (p.hunt) { setPose(p, "stalk"); setDir(p, -side); } });
+        return;
+      }
+      if (d > 1.5 || (h.goal && unitsApart(h.goal, goal) > 0.9)) {
+        if (p.moving && h.goal && unitsApart(h.goal, goal) < 0.5) return;
+        if (reduce && h.goal) return;
+        h.goal = goal; h.at = Math.max(h.at, now + 500);
+        walkTo(p, goal.fx, goal.ft, function () { if (p.hunt) setPose(p, "stalk"); }, { speed: 1.9 });
+        return;
+      }
+      if (p.moving) return;
+      setDir(p, f.fx > p.fx ? 1 : -1);
+      var pose = f.h > 1.05 ? "reach" : "stalk"; if (p.pose !== pose) setPose(p, pose);
+      if (now < h.at || hunters.some(function (o) { return o !== p && o.pose === "pounce"; })) return;
+      h.at = now + rand(2200, 3800);
+      if (pose === "reach") { if (!h.won) { h.won = true; cheer(p, "play", "{n} reaches up for the feather."); } return; }
+      if (reduce) { if (!h.won) { h.won = true; cheer(p, "play", "{n} bats at the feather."); } return; }
+      walkTo(p, f.fx + side * 0.05, f.ft, function () {
+        if (!p.hunt) return;
+        setPose(p, "stalk"); setDir(p, -side); h.back = Date.now() + 700;
+        var g = toolNow();
+        if (g && unitsApart(p, g) < 0.6 && !h.won) { h.won = true; heartFx(p, 1); cheer(p, "play", "{n} pounces, and gets it."); }
+        else if (g && unitsApart(p, g) >= 0.6) $("say").textContent = p.def.name + " pounces, and just misses.";
+      }, { ms: 380, pose: "pounce" });
+    });
+  }
+  function endHunt() {
+    clearInterval(huntTimer);
+    hunters.forEach(function (p) { if (p.hunt) { stop(p); release(p, p.token); } });
+    if (hunters.length > 1 && !hunters[1].busy && unitsApart(hunters[0], hunters[1]) < 1.5) moveOn(hunters[1]);
+    hunters = [];
+  }
+
+  /* ---- stroking ---- */
+  var stroke = null;
+  var STROKES = {
+    head: "{n} leans into your hand.", chin: "{n} tips up for a chin scratch.",
+    back: { cat: "{n} arches up to meet your hand.", dog: "{n} wags and wags." },
+    rest: "{n} settles under your hand.", roll: "{n} rolls right over.", asleep: "{n} sleeps on, breathing slowly."
+  };
+  function strokeSay(p, what) { var t = STROKES[what]; $("say").textContent = (t[p.def.species] || t).replace("{n}", p.def.name); }
+  function startStroke(p) {
+    if (p !== sel) select(p.def.id);
+    var pose = p.pose, asleep = p.asleep;
+    putAway(p); p.token++; p.busy = true; p.stroked = true; stop(p);
+    p.el.classList.remove("hop", "munch");
+    if (!asleep) setPose(p, p.perch && pose !== "lie" ? "sit" : pose === "sit" || pose === "lie" || pose === "roll" ? pose : "stand");
+    stroke = { p: p, tk: p.token, sum: 0, hearts: 2, part: "", happy: false };
+  }
+  // far: how far the hand has moved since last time, in room units.
+  function strokeOn(hit, far) {
+    var s = stroke, p = s.p;
+    if (hit.pet !== p) { p.hand = null; return; }
+    p.hand = hit.at || null; p.part = hit.part; s.sum += Math.min(far, 0.5);
+    if (p.asleep) { if (!s.part) { s.part = "asleep"; strokeSay(p, "asleep"); } }
+    else {
+      if (hit.part !== s.part && (!s.part || s.sum > 1.2)) { s.part = hit.part; if (p.pose !== "roll") strokeSay(p, hit.part === "back" && (p.pose === "lie" || p.pose === "sit") ? "rest" : hit.part); }
+      if (p.pose === "stand" && hit.part === "back" && p.def.species === "cat") setPose(p, "arch");
+      else if (p.pose === "arch" && hit.part !== "back") setPose(p, "stand");
+      else if (p.pose === "sit" && hit.part === "back" && s.sum > 5 && !p.perch) { setPose(p, "lie"); s.sum = 2; }
+      else if (p.pose === "lie" && s.sum > 5 && !p.perch) { setPose(p, "roll"); strokeSay(p, "roll"); }
+    }
+    if (s.sum > 1.5 && !s.happy) { s.happy = true; cheer(p, "pet", $("say").textContent); }
+    if (s.sum > s.hearts) { s.hearts = s.sum + 2.6; heartFx(p, 1); }
+  }
+  function endStroke() {
+    var s = stroke, p = s && s.p; stroke = null;
+    if (!p) return;
+    p.hand = null;
+    if (p.token !== s.tk) return;
+    if (p.asleep) { p.busy = p.stroked = false; p.nextAt = Date.now() + rand(20000, 50000); return; }
+    setTimeout(function () { release(p, s.tk, p.pose === "roll" || p.pose === "lie" ? "lie" : "sit"); }, 1500);
+  }
+
+  /* ---- the buttons: the same things, without dragging ---- */
   function actPet(p) {
     var tk = engage(p), s = freeSpot(p, 10) || SPOTS.front;
     respond(p, "pet");
@@ -403,61 +734,109 @@
       setTimeout(function () { release(p, tk); }, 2600);
     });
   }
-  function actFeed(p) {
-    var tk = engage(p);
-    respond(p, "feed");
-    foodUser = p; $("food").classList.add("full");
-    var s = SPOTS.bowls;
-    makeRoom(p, s.fx, s.ft);
-    walkTo(p, s.fx, s.ft, function () {
-      if (p.token !== tk) return;
-      setDir(p, -1); setPose(p, "stand"); p.el.classList.add("munch");
-      cheer(p, "feed");
-      setTimeout(function () {
-        if (p.token !== tk) return;
-        p.el.classList.remove("munch"); release(p, tk);
-      }, reduce ? 800 : 2000);
-    });
+  function actPour(kind) {
+    return function (p) {
+      if (!take(kind, "auto")) return;
+      var to = PLACES[GOES[kind]];
+      $("say").textContent = kind === "scoop" ? "A scoop of food for the bowl." : "Fresh water for the bowl.";
+      auto(function () { moveTool(to.fx + 0.03, to.ft, 0.6, 650, 0.3); }, reduce ? 0 : 350);
+      auto(function () { pour(p); }, reduce ? 0 : 1020);
+    };
   }
-  function actPlay(p) {
-    var tk = engage(p), ball = $("ball"), s1 = freeSpot(p, 10) || SPOTS.rug, s2 = freeSpot(p, 10) || SPOTS.front;
-    function ballTo(s) {
-      if (ballUser !== p) return;
-      ballAt = { shown: true, from: ballAt.to || s, to: s, at: performance.now() };
-      var bx = Math.round(s.fx * W - 2.5 * U), by = Math.round(floorTop + s.ft * floorH - 4 * U);
-      ball.style.zIndex = 10 + Math.round(floorTop + s.ft * floorH) - 1;
-      ball.style.transitionDuration = reduce ? "0s" : "1s";
-      ball.style.transform = "translate3d(" + bx + "px," + by + "px,0)";
-    }
-    respond(p, "play");
-    syncPos(p);
-    ballUser = p;
-    ballAt = { shown: true, from: null, to: { fx: p.fx, ft: p.ft }, at: 0 };
-    ball.style.transitionDuration = "0s"; ball.hidden = false;
-    ball.style.transform = "translate3d(" + Math.round(p.fx * W) + "px," + Math.round(footY(p) - 6 * U) + "px,0)";
-    void ball.offsetWidth;
-    ballTo(s1);
-    var watcher = pets.filter(function (o) { return o !== p && !o.busy && !o.moving && !o.asleep; })[0];
-    if (watcher) {
-      setDir(watcher, s1.fx > watcher.fx ? 1 : -1);
-      if (watcher.pose !== "lie") setPose(watcher, "sit");
-      watcher.nextAt = Math.max(watcher.nextAt, Date.now() + 9000);
-      note(watcher.def.name + " watches " + p.def.name + " play.");
-    }
-    walkTo(p, s1.fx - 12 * U / W, s1.ft, function () {
-      if (p.token !== tk) return;
-      hop(p, 800); cheer(p, "play"); ballTo(s2);
-      setTimeout(function () {
-        if (p.token !== tk) return;
-        walkTo(p, s2.fx - 12 * U / W, s2.ft, function () {
-          if (p.token !== tk) return;
-          hop(p, 1100);
-          setTimeout(function () { release(p, tk); }, 2600);
-        });
-      }, reduce ? 0 : 500);
-    });
+  function actBall(p) {
+    if (!take("ball", "auto")) return;
+    var to = { fx: rand(0.24, 0.84), ft: rand(0.25, 0.68) };
+    auto(function () { throwBall(to, p); }, reduce ? 0 : 450);
   }
-  var ACTS = { pet: actPet, feed: actFeed, play: actPlay };
+  function actWand(p) {
+    if (tool && tool.kind === "wand") { goHome(); return; }
+    if (!take("wand", "auto", p)) return;
+    setButtons();
+    [[0.45, 0.6, 0.4], [0.6, 0.5, 0.4], [0.36, 0.66, 0.4], [0.4, 0.62, 1.35], [0.55, 0.6, 0.4]].forEach(function (s, i) {
+      auto(function () { moveTool(s[0], s[1], s[2], 900); }, 300 + i * 2300);
+    });
+    auto(goHome, 12500);
+  }
+  var ACTS = { pet: actPet, food: actPour("scoop"), water: actPour("jug"), ball: actBall, wand: actWand };
+
+  /* ---------- hands: dragging, tapping and stroking in the room ----------
+     Every item works two ways: drag it where it goes, or tap it and then tap where it goes. */
+  var PICK = { scoop: "scoop", jug: "jug", ball: "ball", loose: "ball", wand: "wand" };
+  var grab = null;
+  // The flat room's answer to the 3D room's probe(): what is under the pointer, and where in the room that is.
+  function flatProbe(e) {
+    var r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / W, y = e.clientY - r.top, el = document.elementFromPoint(e.clientX, e.clientY);
+    var hit = { fx: x, ft: Math.max(0.05, Math.min(1, (y + 6 * U - floorTop) / floorH)), h: Math.max(0.35, (floorTop - y) / (16 * U)) };
+    if (!el || !stage.contains(el)) return hit;
+    var pet = el.closest(".pet"), thing = el.closest("[data-thing]");
+    if (pet) {
+      hit.pet = byId(pet.dataset.id); var b = pet.getBoundingClientRect(), along = (e.clientX - b.left) / b.width;
+      hit.part = (hit.pet.dir > 0 ? along > 0.62 : along < 0.38) ? "head" : "back";
+    } else if (thing) hit.thing = thing.dataset.thing;
+    return hit;
+  }
+  function probe(e) { return view ? view.probe(e) : flatProbe(e); }
+  function aimTool(hit) { if (!tool || tool.leaving || tool.pourAt || tool.mode === "auto") return; moveTool(hit.fx, hit.ft, hit.h, 0); restTool(); }
+  function useTool(hit, dragged) {
+    if (!tool || tool.leaving || tool.pourAt || tool.mode === "auto") return;
+    var kind = tool.kind, goal = GOES[kind];
+    if (goal) {
+      if (hit.thing === goal || unitsApart(hit, PLACES[goal]) < 0.5) pour();
+      else goHome();
+    } else if (kind === "ball") {
+      if (dragged && grab.trail.length) {                          // thrown the way it was flicked
+        var a = grab.trail[0], dt = Math.max(16, performance.now() - a.t);
+        var vx = (hit.fx - a.fx) / dt, vz = (hit.ft - a.ft) / dt, vy = (hit.h - a.h) / dt;
+        throwBall({ fx: hit.fx + vx * 380, ft: hit.ft + vz * 380 - Math.max(0, vy) * 90 });
+      } else if ((hit.thing === "ball" || hit.thing === "wand")) goHome();
+      else throwBall(hit);
+    } else if (dragged || hit.thing === "ball" || hit.thing === "wand") goHome();
+    else moveTool(hit.fx, hit.ft, hit.h, 350);
+  }
+  function handDown(e) {
+    if (!e.isPrimary || e.button > 0) return;
+    var hit = probe(e), busy = tool && (tool.mode === "auto" || tool.leaving || tool.pourAt);
+    grab = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, hit: hit, trail: [], kind: "look" };
+    if (tool && !busy) grab.kind = "held";
+    else if (PICK[hit.thing] && !(tool && tool.pourAt)) { if (take(PICK[hit.thing], "tap")) { grab.kind = "take"; setButtons(); } }
+    else if (hit.pet) grab.kind = "pet";
+    else if (view) view.look();
+  }
+  function handMove(e) {
+    if (!grab) {                                                   // an item picked up with a tap follows the mouse
+      if (tool && tool.mode === "tap" && e.pointerType === "mouse" && stage.contains(e.target)) aimTool(probe(e));
+      return;
+    }
+    if (e.pointerId !== grab.id) return;
+    var dx = e.clientX - grab.x, dy = e.clientY - grab.y;
+    if (!grab.moved && Math.sqrt(dx * dx + dy * dy) > 8) { grab.moved = true; if (grab.kind === "pet") startStroke(grab.hit.pet); }
+    if (!grab.moved) return;
+    if (grab.kind === "look") { if (view) view.look(dx, dy, e.pointerType === "mouse"); return; }
+    var hit = probe(e), now = performance.now();
+    if (grab.kind === "pet") {
+      if (stroke) strokeOn(hit, Math.sqrt(Math.pow(e.clientX - grab.lx, 2) + Math.pow(e.clientY - grab.ly, 2)) / (16 * U));
+      grab.lx = e.clientX; grab.ly = e.clientY; return;
+    }
+    aimTool(hit);
+    grab.trail.push({ t: now, fx: hit.fx, ft: hit.ft, h: hit.h });
+    while (grab.trail.length > 1 && now - grab.trail[0].t > 110) grab.trail.shift();
+  }
+  function handUp(e) {
+    if (!grab || e.pointerId !== grab.id) return;
+    var g = grab, hit = probe(e);
+    if (g.kind === "pet") { if (g.moved) endStroke(); else TAPS.pet(g.hit.pet); }
+    else if (g.kind === "take") {
+      if (g.moved) useTool(hit, true);
+      else if (tool) $("say").textContent = HINTS[tool.kind];
+    } else if (g.kind === "held") useTool(hit, g.moved);
+    else if (!g.moved && TAPS[g.hit.thing]) TAPS[g.hit.thing]();
+    grab = null;
+  }
+  function handOff(e) {
+    if (!grab || (e && e.pointerId !== grab.id)) return;
+    if (grab.kind === "pet") endStroke(); else if (grab.kind !== "look") goHome();
+    grab = null;
+  }
 
   /* ---------- scrapbook ---------- */
   function renderScrapbook() {
@@ -511,14 +890,6 @@
       });
     }
   };
-  function tapSecrets(e) {
-    var pet = e.target.closest(".pet");
-    if (pet) { TAPS.pet(byId(pet.dataset.id)); return; }
-    ["window", "plant", "lamp", "bed"].some(function (name) {
-      if (!e.target.closest("#" + name)) return false;
-      TAPS[name](); return true;
-    });
-  }
   function spin(p) {
     var i = 0, iv = setInterval(function () { setDir(p, -p.dir); if (++i >= 6) clearInterval(iv); }, 160);
   }
@@ -641,7 +1012,7 @@
     import("/pets/room3d.js" + VERSION).then(function (m) {
       return m.start({
         stage: stage, room: room, pets: pets, taps: TAPS, sunTimes: sunTimes,
-        selected: function () { return sel; }, ball: function () { return ballAt; }, foodOut: function () { return !!foodUser; },
+        selected: function () { return sel; }, ball: function () { return ballAt; }, tool: toolNow, bowl: bowl, places: PLACES,
         paused: function () { return paused; }, reduce: function () { return reduce; },
         found: function () { return state.found; },
         portrait: function (id, picture) {  // buttons show the 3D pets too
@@ -662,7 +1033,14 @@
     app.hidden = false;
     measure(); pets.forEach(jump);
 
-    stage.addEventListener("click", tapSecrets);
+    showBowls(); drawHeld();
+    stage.addEventListener("pointerdown", handDown);
+    window.addEventListener("pointermove", handMove);
+    window.addEventListener("pointerup", handUp);
+    window.addEventListener("pointercancel", handOff);
+    // On touch screens the page still scrolls from the room, except while a finger has hold of something.
+    stage.addEventListener("touchstart", function (e) { if (grab && grab.kind !== "look" && e.cancelable) e.preventDefault(); }, { passive: false });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && tool && !tool.pourAt) goHome(); });
     $("actions").addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (b && ACTS[b.dataset.act]) ACTS[b.dataset.act](sel);
     });
@@ -672,13 +1050,13 @@
       state = load(); renderScrapbook(); select("jack");
     });
 
-    if (typeof ResizeObserver === "function") new ResizeObserver(function () { measure(); pets.forEach(jump); }).observe(stage);
+    if (typeof ResizeObserver === "function") new ResizeObserver(function () { measure(); pets.forEach(jump); drawHeld(); if (ballAt.shown) showBall(0); }).observe(stage);
     else window.addEventListener("resize", function () { measure(); pets.forEach(jump); });
     if (typeof IntersectionObserver === "function") new IntersectionObserver(function (en) { onScreen = en[en.length - 1].isIntersecting; updatePaused(); }).observe(stage);
     document.addEventListener("visibilitychange", updatePaused);
     if (mq.addEventListener) mq.addEventListener("change", function () {
       reduce = mq.matches;
-      if (reduce) pets.forEach(function (p) { if (p.moving) { clearTimeout(p.timer); p.moving = false; p.busy = false; putAway(p); jump(p); setPose(p, "sit"); } });
+      if (reduce) { dropTool(); pets.forEach(function (p) { if (p.moving) { stop(p); putAway(p); p.token++; p.busy = false; setPose(p, "sit"); } }); }
     });
 
     setInterval(tick, 1500);

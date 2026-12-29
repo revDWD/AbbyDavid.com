@@ -5,7 +5,7 @@ A plain static site: HTML and CSS, no build step. The only JavaScript is the pet
 ```
 index.html      homepage (a curated selection)
 projects/       projects that are not on the homepage (/projects/)
-pets/           the little pet toy (/pets/): index.html, pets.js, and room3d.js + pets3d.js + decor3d.js for 3D
+pets/           the little pet toy (/pets/): index.html, pets.js, and room3d.js + pets3d.js + decor3d.js + things3d.js for 3D
 404.html        "not found" page (GitHub Pages serves it automatically)
 styles.css      all styling; colors and fonts are at the top
 theme.js        the light/dark switch (remembers the choice in localStorage)
