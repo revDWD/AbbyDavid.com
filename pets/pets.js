@@ -43,14 +43,13 @@
      fx = across the room (0-1), ft = depth on the floor (0 back wall, 1 front). SIZE turns those into 3D units:
      x = (fx - 0.5) * wide, z = back + ft * deep. A pet is about 1.4 units long. */
   var SIZE = { wide: 10.6, back: -1.75, deep: 4.25 };
-  // Places pets like to be.
+  // Places round the edge where pets settle, one pet to each, and "front", where the chosen pet comes to.
   var SPOTS = {
-    window: { fx: 0.226, ft: 0.12, pose: "sit" },
-    plant:  { fx: 0.63,  ft: 0.14, pose: "sit" },
-    rug:    { fx: 0.5,   ft: 0.55, pose: "sit" },
-    bed:    { fx: 0.9,   ft: 0.6,  pose: "lie" },
-    bowls:  { fx: 0.195, ft: 0.44, pose: "stand", dir: -1 },
-    front:  { fx: 0.5,   ft: 0.8,  pose: "stand" }
+    window: { fx: 0.226, ft: 0.12, pose: "sit", dir: 1 },
+    plant:  { fx: 0.63,  ft: 0.14, pose: "sit", dir: 1 },
+    side:   { fx: 0.8,   ft: 0.2,  pose: "lie", dir: -1 },
+    bed:    { fx: 0.9,   ft: 0.6,  pose: "lie", dir: -1 },
+    front:  { fx: 0.5,   ft: 0.72, pose: "sit" }
   };
   // Places cats can jump up to in the 3D room: where on the floor they jump from (fx, ft), and in 3D units
   // where they land (x, y, z) and which way they face there.
@@ -60,12 +59,7 @@
     treeLow:  { fx: 0.93, ft: 0.2,  x: 5.35,  y: 0.95,  z: -1.55, face: -2.2,  text: "{n} climbed onto the cat tree." },
     treeHigh: { fx: 0.93, ft: 0.2,  x: 4.75,  y: 1.85,  z: -1.85, face: -1.2,  text: "{n} climbed to the top of the cat tree." }
   };
-  var HOMES = [
-    { fx: 0.46, ft: 0.62, pose: "stand", dir: 1 },
-    { fx: 0.74, ft: 0.3,  pose: "lie",   dir: -1 },
-    { fx: 0.27, ft: 0.16, pose: "sit",   dir: 1 },
-    { fx: 0.9,  ft: 0.6,  pose: "lie",   dir: -1 }
-  ];
+  var HOMES = ["front", "side", "treeHigh", "bed"];      // where each pet starts, in the order of PETS
   // Things to pick up or fill, and where pets stand to eat and drink.
   var PLACES = {
     bin: { fx: 0.03, ft: 0.1 }, jug: { fx: 0.095, ft: 0.07 }, water: { fx: 0.03, ft: 0.45 }, food: { fx: 0.105, ft: 0.45 },
@@ -146,7 +140,7 @@
 
   /* ---------- pets ---------- */
   // Poses only the 3D pets have, and the nearest pixel one for the flat room.
-  var FLAT = { arch: "happy", reach: "happy", pounce: "happy", stalk: "lie", roll: "lie" };
+  var FLAT = { arch: "happy", reach: "happy", pounce: "happy", stalk: "lie", roll: "lie", groom: "sit", yawn: "sit", scratch: "sit", shake: "stand", beg: "happy", knead: "sit" };
   function setPose(p, pose) {
     p.pose = pose;
     p.px.dataset.pose = FLAT[pose] || pose;
@@ -161,53 +155,50 @@
       el.className = "pet"; el.dataset.id = def.id;
       el.innerHTML = '<span class="shadow"></span><span class="px ' + def.id + '" data-pose="stand"></span><span class="zzz">z</span><span class="perk">!</span>';
       stage.insertBefore(el, $("ball"));
-      var h = HOMES[i];
-      var p = { def: def, el: el, px: el.querySelector(".px"), fx: h.fx, ft: h.ft, dir: 1, pose: "stand", asleep: false,
+      var h = SPOTS[HOMES[i]] || PERCHES[HOMES[i]];
+      var p = { def: def, el: el, px: el.querySelector(".px"), fx: h.fx, ft: h.ft, dir: 1, pose: "stand", asleep: false, place: HOMES[i], perch: PERCHES[HOMES[i]] ? HOMES[i] : "",
                 moving: false, busy: false, nextAt: Date.now() + rand(3000, 12000), timer: 0, token: 0, taps: [] };
       p.px.style.setProperty("--d", (-rand(0, 5)).toFixed(1) + "s");
-      setPose(p, h.pose); setDir(p, h.dir);
-      if (periodNow() === "night" && h.pose !== "lie" && !reduce && Math.random() < 0.5) sleep(p);
+      setPose(p, h.pose || "sit"); setDir(p, h.dir || 1);
+      if (periodNow() === "night" && HOMES[i] !== "front" && !reduce && Math.random() < 0.5) sleep(p);
       pets.push(p);
     });
   }
   function byId(id) { for (var i = 0; i < pets.length; i++) if (pets[i].def.id === id) return pets[i]; return pets[0]; }
 
-  // Where a pet is right now (mid-walk included), read back from the screen. peek: note it in p.spot, change nothing.
-  function syncPos(p, peek) {
-    var r = p.el.getBoundingClientRect(), s = stage.getBoundingClientRect(), to = peek ? (p.spot = {}) : p;
-    to.fx = (r.left + r.width / 2 - s.left) / W;
-    to.ft = Math.max(0.1, Math.min(0.95, (r.top + 22 * U - s.top - floorTop) / floorH));
+  // Where a pet is right now, mid-walk included.
+  function posNow(p) {
+    if (!p.moving || !p.walk) return { fx: p.fx, ft: p.ft };
+    var k = Math.max(0, Math.min(1, (performance.now() - p.walk.at) / p.walk.ms));
+    return { fx: p.walk.fx + (p.fx - p.walk.fx) * k, ft: p.walk.ft + (p.ft - p.walk.ft) * k };
   }
   function stop(p) {                        // halt right here
     clearTimeout(p.timer);
-    if (p.moving && p.walk) { syncPos(p); jump(p); }
+    if (p.moving && p.walk) { var at = posNow(p); p.fx = at.fx; p.ft = at.ft; jump(p); }
     p.moving = false;
   }
 
-  // how: { speed: times walking pace, ms: exact time to take, pose: what it looks like on the way }
+  // how: { speed: times walking pace, ms: exact time to take, pose: what it looks like on the way, place: the name of the spot it is claiming }
   function walkTo(p, fx, ft, done, how) {
     how = how || {};
-    clearTimeout(p.timer);
+    clearTimeout(p.timer); p.place = how.place || "";
     if (p.perch) {                          // jump down first
       p.perch = ""; p.walk = null; p.moving = true;
       p.timer = setTimeout(function () { p.moving = false; walkTo(p, fx, ft, done, how); }, reduce ? 0 : 750);
       return;
     }
-    var half = 16 * U / W;
-    fx = Math.max(half + 0.01, Math.min(1 - half - 0.01, fx));
+    fx = Math.max(0.03, Math.min(0.97, fx));
     ft = Math.max(0.1, Math.min(0.95, ft));
-    if (p.moving) { syncPos(p); jump(p); void p.el.offsetWidth; }
-    var dx = (fx - p.fx) * W, dy = (ft - p.ft) * floorH;
-    var dist = Math.sqrt(dx * dx + dy * dy);
-    if (Math.abs(dx) > 2 * U) setDir(p, dx > 0 ? 1 : -1);
-    var from = { fx: p.fx, ft: p.ft };
+    var from = posNow(p), dist = unitsApart(from, { fx: fx, ft: ft }), dx = fx - from.fx;
+    if (p.moving) { p.fx = from.fx; p.ft = from.ft; jump(p); void p.el.offsetWidth; }
+    if (Math.abs(dx) > 0.015) setDir(p, dx > 0 ? 1 : -1);
     p.fx = fx; p.ft = ft;
-    if (reduce || dist < U) {
+    if (reduce || dist < 0.08) {
       jump(p); p.moving = false;
       p.timer = setTimeout(function () { if (done) done(); }, 0);
       return;
     }
-    var dur = how.ms ? how.ms / 1000 : Math.max(0.5 / (how.speed || 1), dist / (U * 18 * (how.speed || 1)));
+    var dur = how.ms ? how.ms / 1000 : Math.max(0.5 / (how.speed || 1), dist / (1.25 * (how.speed || 1)));
     p.walk = { fx: from.fx, ft: from.ft, at: performance.now(), ms: dur * 1000 };
     p.moving = true; setPose(p, how.pose || "walk");
     p.el.style.transitionDuration = dur.toFixed(2) + "s";
@@ -217,24 +208,60 @@
     p.timer = setTimeout(function () { p.moving = false; setZ(p); if (done) done(); }, dur * 1000 + 40);
   }
 
-  // Picks a spot not too close to where other pets are headed.
-  function freeSpot(p, tries) {
+  // A clear bit of floor in the open middle of the room.
+  function freeSpot(p) {
     var best = null;
-    for (var i = 0; i < (tries || 8); i++) {
-      var s = { fx: rand(0.14, 0.86), ft: rand(0.12, 0.92) };
-      var ok = pets.every(function (o) {
-        if (o === p || o.perch) return true;
-        var dx = (s.fx - o.fx) * W, dy = (s.ft - o.ft) * floorH * 1.6;
-        return Math.sqrt(dx * dx + dy * dy) > 26 * U;
-      }) && unitsApart(s, PLACES.basket) > 1 && unitsApart(s, PLACES.bin) > 0.9;
-      if (ok) return s;
-      best = s;
+    for (var i = 0; i < 12; i++) {
+      best = { fx: rand(0.36, 0.66), ft: rand(0.42, 0.8) };
+      if (pets.every(function (o) { return o === p || o.perch || unitsApart(best, o) > 1.7; })) break;
     }
     return best;
   }
-  function spotTaken(p, name) {
-    var s = SPOTS[name];
-    return pets.some(function (o) { return o !== p && !o.perch && Math.abs(o.fx - s.fx) * W < 18 * U && Math.abs(o.ft - s.ft) * floorH < 12 * U; });
+  function perchNames(p) { return p.def.species !== "cat" ? [] : view ? Object.keys(PERCHES) : ["treeLow", "treeHigh"]; }
+  function where(name) { return SPOTS[name] || PERCHES[name]; }
+  // Two pets never share a spot: it counts as taken as soon as someone sets off for it.
+  function taken(p, name) {
+    return pets.some(function (o) { return o !== p && (o.place === name || (SPOTS[name] && !o.perch && unitsApart(o, SPOTS[name]) < 1.2)); });
+  }
+  // Would going there put p between the visitor and the pet they are with?
+  function inTheWay(p, to) {
+    if (p === sel || focus.mode !== "pet") return false;
+    var from = posNow(p);
+    for (var i = 0; i <= 8; i++) {
+      var fx = from.fx + (to.fx - from.fx) * i / 8, ft = from.ft + (to.ft - from.ft) * i / 8;
+      if (Math.abs(fx - sel.fx) < 0.14 && ft > sel.ft - 0.05) return true;
+    }
+    return false;
+  }
+  // Off to a free place at the edge of the room.
+  function goEdge(p) {
+    var free = ["window", "plant", "side", "bed"].concat(perchNames(p)).filter(function (n) { return n !== p.place && !taken(p, n); });
+    var clear = free.filter(function (n) { return !inTheWay(p, where(n)); }), name = pick(clear.length ? clear : free);
+    if (name) goPlace(p, name);
+  }
+  function goPlace(p, name, then) {
+    var s = where(name), up = !!PERCHES[name];
+    walkTo(p, s.fx, s.ft, function () {
+      settle(p, up ? "sit" : s.pose, up ? 1 : s.dir);
+      if (up) {
+        p.perch = name; place(p); p.nextAt = Date.now() + rand(20000, 45000);
+        var pals = name.indexOf("tree") === 0 && SISTERS.indexOf(p.def.id) >= 0 && pets.some(function (o) { return o !== p && o.perch.indexOf("tree") === 0 && SISTERS.indexOf(o.def.id) >= 0; });
+        note(pals ? "Elda and Svetlana are sharing the cat tree." : s.text.replace("{n}", p.def.name));
+      }
+      if (then) then();
+    }, { place: name });
+  }
+  // Leaves the middle to the chosen pet.
+  function retire(p) {
+    if (p === sel || p.busy || p.moving || p.place && p.place !== "front") return;
+    if (p.asleep) act(p, "yawn", 1300, function () { goEdge(p); }); else goEdge(p);
+  }
+  // The chosen pet comes to the front of the rug.
+  function comeForward(p) {
+    var s = SPOTS.front;
+    if (p.busy || p.asleep || (!p.perch && unitsApart(p, s) < 0.9)) return;
+    makeRoom(p, s.fx, s.ft); p.nextAt = Date.now() + rand(9000, 15000);
+    walkTo(p, s.fx, s.ft, function () { settle(p, "sit"); }, { place: "front", speed: 1.4 });
   }
   function settle(p, pose, dir) {
     if (dir) setDir(p, dir);
@@ -242,26 +269,12 @@
   }
   // Idle pets near a spot step aside when someone is heading there.
   function makeRoom(p, fx, ft) {
-    pets.forEach(function (o) {
-      if (o === p || o.busy || o.perch) return;
-      if (Math.abs(o.fx - fx) * W < 20 * U && Math.abs(o.ft - ft) * floorH < 14 * U) {
-        var s = freeSpot(o); if (s) { o.nextAt = Date.now() + rand(8000, 16000); walkTo(o, s.fx, s.ft, function () { settle(o); }); }
-      }
-    });
+    pets.forEach(function (o) { if (o !== p && !o.busy && !o.perch && unitsApart(o, { fx: fx, ft: ft }) < 1.3) goEdge(o); });
   }
-  function goSpot(p, name, then) {
-    var s = SPOTS[name];
-    walkTo(p, s.fx, s.ft, function () { settle(p, s.pose, s.dir); if (then) then(); });
-  }
-
-  function jumpUp(p, name) {
-    var s = PERCHES[name];
-    walkTo(p, s.fx, s.ft, function () {
-      settle(p, "sit", 1);
-      if (!view || pets.some(function (o) { return o.perch === name; })) return;
-      p.perch = name; p.nextAt = Date.now() + rand(15000, 40000);
-      note(s.text.replace("{n}", p.def.name));
-    });
+  // One small thing a pet does on the spot, then it sits (or lies) again.
+  function act(p, pose, ms, then) {
+    clearTimeout(p.timer); setPose(p, pose);
+    p.timer = setTimeout(then || function () { settle(p, Math.random() < 0.3 ? "lie" : "sit"); }, ms);
   }
 
   /* ---------- calm autonomous behavior ---------- */
@@ -274,58 +287,38 @@
     noteTimer = setTimeout(function () { el.textContent = ""; lastNote = ""; }, 9000);
   }
 
+  var roamAt = 0;                           // no one else sets off before this
   function think(p) {
     var now = Date.now();
     if (p.busy || p.moving || now < p.nextAt) return;
-    if (p.asleep) {                       // wake up on their own schedule
-      setPose(p, "sit"); p.nextAt = now + rand(10000, 25000); return;
-    }
-    var night = periodNow() === "night";
-    var movers = pets.filter(function (o) { return o.moving; }).length;
-    var table = [["nothing", 3], ["sit", 2], ["lie", night ? 3 : 2], ["sleep", night ? 4 : 1], ["look", 2],
-                 ["wander", night ? 1.5 : 3], ["window", 1.5], ["sniff", 1.5], ["buddy", 1.5],
-                 ["snack", helpings() > 0 ? 4 : 0], ["drink", 0.6],
-                 ["perch", view && p.def.species === "cat" ? 2 : 0]];
-    var total = table.reduce(function (a, r) { return a + r[1]; }, 0), roll = Math.random() * total, act = "nothing";
-    for (var i = 0; i < table.length; i++) { roll -= table[i][1]; if (roll <= 0) { act = table[i][0]; break; } }
-    if (p.perch) act = Math.random() < 0.5 ? "wander" : p.perch === "sill" && act === "lie" ? "lie" : "sit";   // stay up a while, or come down
-    var travels = act === "wander" || act === "perch" || act === "window" || act === "sniff" || act === "buddy" || act === "snack" || act === "drink";
-    if (travels && movers >= 2) act = "nothing";
-    p.nextAt = now + (Math.random() < 0.3 ? rand(20000, 40000) : rand(6000, 18000));
+    p.nextAt = now + (Math.random() < 0.3 ? rand(20000, 40000) : rand(7000, 18000));
+    if (p.asleep) { act(p, "yawn", 1500); return; }          // wake up on their own schedule
+    var night = periodNow() === "night", cat = p.def.species === "cat", mine = p === sel && focus.mode !== "room";
+    var still = now > roamAt && !pets.some(function (o) { return o.moving; });     // one pet on the move at a time
+    if (p !== sel && (!p.place || p.place === "front")) { if (still) { roamAt = now + 6000; retire(p); } else p.nextAt = now + 2000; return; }
+    var roams = still && !mine && !tool, open = roams && focus.mode === "room";
+    var table = [["nothing", 3], ["sit", 2], ["lie", night ? 3 : 2], ["look", p.perch ? 0 : 1.5],
+                 ["groom", cat ? 2.5 : 0], ["knead", cat && !p.perch ? 0.8 : 0], ["scratch", p.perch ? 0 : cat ? 0.5 : 1.5], ["yawn", night ? 2 : 1], ["shake", p.perch ? 0 : cat ? 0.2 : 0.7],
+                 ["sleep", mine ? 0 : night ? 5 : 1.2], ["move", roams ? (night ? 1.5 : 3) : 0],
+                 ["snack", open && helpings() > 0 && seatFree("food", 0) ? 2 : 0], ["drink", open && seatFree("water", 0) ? 0.5 : 0]];
+    var total = table.reduce(function (a, r) { return a + r[1]; }, 0), roll = Math.random() * total, what = "nothing";
+    for (var i = 0; i < table.length; i++) { roll -= table[i][1]; if (roll <= 0) { what = table[i][0]; break; } }
 
-    if (act === "sit") setPose(p, "sit");
-    else if (act === "lie") setPose(p, "lie");
-    else if (act === "look") { setDir(p, -p.dir); }
-    else if (act === "sleep") {
+    if (what === "sit" || what === "lie") setPose(p, what);
+    else if (what === "look") setDir(p, -p.dir);
+    else if (IDLE[what]) act(p, what, IDLE[what]);
+    else if (what === "sleep") {
       p.nextAt = now + rand(40000, 90000);
-      if (!spotTaken(p, "bed") && Math.random() < 0.5) goSpot(p, "bed", function () { sleep(p); });
+      if (p !== sel && still && !tool && !taken(p, "bed") && !inTheWay(p, SPOTS.bed) && Math.random() < 0.5) { roamAt = now + 6000; goPlace(p, "bed", function () { sleep(p); }); }
       else sleep(p);
-    } else if (act === "wander") {
-      var s = freeSpot(p); walkTo(p, s.fx, s.ft, function () { settle(p); });
-    } else if (act === "window") {
-      if (!spotTaken(p, "window")) goSpot(p, "window");
-    } else if (act === "sniff") {
-      var name = pick(["rug", "plant", "bowls"]);
-      if (!spotTaken(p, name)) goSpot(p, name, function () {
-        if (Math.random() < 0.5) note(p.def.name + " " + { rug: "is checking out the rug.", plant: "is looking at the plant.", bowls: "is visiting the bowls." }[name]);
-      });
-    } else if (act === "perch") jumpUp(p, pick(Object.keys(PERCHES)));
-    else if (act === "buddy") buddy(p);
-    else if (act === "snack") { if (helpings() > 0 && seatFree("food", 0)) meal(p, "food", 0); }
-    else if (act === "drink") { if (seatFree("water", 0)) meal(p, "water", 0); }
+    } else if (what === "move") {
+      roamAt = now + 6000;
+      if (p !== sel) goEdge(p);
+      else { var s = freeSpot(p); walkTo(p, s.fx, s.ft, function () { settle(p); }, { place: "front" }); }
+    } else if (what === "snack") meal(p, "food", 0);
+    else if (what === "drink") meal(p, "water", 0);
   }
-
-  function buddy(p) {
-    var others = pets.filter(function (o) { return o !== p && !o.busy && !o.moving && !o.perch; });
-    if (!others.length) return;
-    var o = pick(others), side = o.fx > 0.5 ? -1 : 1;
-    walkTo(p, o.fx + side * 17 * U / W, o.ft + 0.02, function () {
-      settle(p, o.asleep || o.pose === "lie" ? "lie" : "sit", -side);
-      o.nextAt = Math.max(o.nextAt, Date.now() + rand(15000, 25000));
-      var sisters = SISTERS.indexOf(p.def.id) >= 0 && SISTERS.indexOf(o.def.id) >= 0;
-      note(sisters ? "Elda and Svetlana are resting side by side." : p.def.name + " is keeping " + o.def.name + " company.");
-    });
-  }
+  var IDLE = { groom: 5200, knead: 4200, scratch: 2400, yawn: 1600, shake: 1100 };
 
   function tick() {
     if (paused || reduce) return;
@@ -354,8 +347,12 @@
   }
   // Chosen by the visitor: the camera goes to the pet, unless something is in hand.
   function choose(id) {
+    var old = sel;
     select(id);
-    if (!tool) lookAt("pet", sel);
+    if (tool) return;
+    lookAt("pet", sel);
+    if (old !== sel) retire(old);
+    if (sel.asleep) $("say").textContent = sel.def.name + " is asleep."; else comeForward(sel);
   }
   function select(id) {
     sel = byId(id);
@@ -399,7 +396,7 @@
   }
   // A pet that is called away leaves the ball, the bowl or the feather behind.
   function putAway(p) {
-    if (ballUser === p) { ballUser = null; if (ballAt.carry) { syncPos(p, true); rollBall(null, p.spot, 0); } restBall(); }
+    if (ballUser === p) { ballUser = null; if (ballAt.carry) rollBall(null, posNow(p), 0); restBall(); }
     p.meal = ""; p.hunt = null; p.stroked = false; p.hand = null;
   }
   function engage(p) {
@@ -414,6 +411,7 @@
     putAway(p);
     p.busy = false; p.nextAt = Date.now() + rand(10000, 25000);
     setPose(p, pose || "sit");
+    if (p !== sel) setTimeout(function () { if (p.token === tk && !p.busy && !p.place) retire(p); }, 1200);
   }
   function cheer(p, kind, line) {
     var n = p.def.name, a = state.pets[p.def.id] || 0;
@@ -537,20 +535,20 @@
     }, reduce ? 0 : 210);
   }
   function showBowls() { $("food").classList.toggle("full", bowl.food > 0); $("water").style.setProperty("--level", bowl.water.toFixed(2)); }
-  // Who comes: the chosen pet first, then whoever is awake and closest. Sleeping pets are left to sleep.
+  // Who comes: the chosen pet, or if it is asleep, whoever is awake and closest. Now and then a second one follows.
   function call(kind, chosen) {
     var at = PLACES[kind];
     var free = pets.filter(function (p) { return p !== chosen && !p.busy && !p.asleep; }).sort(function (a, b) {
       return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || unitsApart(a, at) - unitsApart(b, at);
     });
-    var list = chosen ? [chosen].concat(free) : free;
+    var list = (chosen ? [chosen].concat(free) : free).slice(0, kind === "food" && helpings() > 1 && Math.random() < 0.25 ? 2 : 1);
     if (!list.length) { $("say").textContent = "The bowl is ready for whenever someone wants it."; return; }
     if (kind === "water") { sip(list[0]); return; }
     var first = list[0].def.name;
     queue = list; serve();
-    $("say").textContent = (queue.length ? "Everyone heard that. " : "") + first + " heads for the bowl.";
+    $("say").textContent = first + " heads for the bowl.";
   }
-  function moveOn(p) { var s = freeSpot(p, 14); walkTo(p, s.fx, s.ft, function () { settle(p); }); }
+  function moveOn(p) { if (p === sel) comeForward(p); else retire(p); }
   function seatFree(kind, i) { return !pets.some(function (p) { return p.meal === kind && p.seat === i; }); }
   // Food in the bowl that isn't already some pet's.
   function helpings() { return bowl.food - pets.filter(function (p) { return p.meal === "food"; }).length; }
@@ -575,7 +573,7 @@
         showBowls();
         if (happy) cheer(p, kind === "food" ? "feed" : "drink");
         p.el.classList.remove("munch"); release(p, tk);
-        if (kind === "food") moveOn(p);      // leave the bowl free
+        moveOn(p);                           // leave the bowl free
         serve();
       }, reduce ? 800 : 2600);
     });
@@ -601,15 +599,14 @@
   }
   function freeBall() {                     // whoever has the ball gives it up
     var p = ballUser; if (!p) return;
-    if (ballAt.carry) { syncPos(p); ballAt.to = { fx: p.fx, ft: p.ft }; ballAt.carry = null; }
+    if (ballAt.carry) { ballAt.to = posNow(p); ballAt.carry = null; }
     ballUser = null; stop(p); release(p, ++p.token);
   }
   function throwBall(to, chosen) {
     var n = toolNow();
     dropTool();
     to = { fx: Math.max(0.08, Math.min(0.92, to.fx)), ft: Math.max(0.14, Math.min(0.92, to.ft)) };
-    if (Math.abs(to.fx - PLACES.basket.fx) < 0.09 && to.ft > 0.74) to.ft = 0.7;      // not on top of the basket
-    if (Math.abs(to.fx - PLACES.bin.fx) < 0.1 && Math.abs(to.ft - PLACES.bin.ft) < 0.16) to.ft = 0.62;
+    ["basket", "bin", "jug", "food", "water"].forEach(function (n) { if (unitsApart(to, PLACES[n]) < 0.7) to.ft = PLACES[n].ft + 0.24; });      // not on top of things
     var ms = 700 + Math.min(700, unitsApart(n, to) * 170);
     rollBall({ fx: n.fx, ft: n.ft, h: n.h }, to, ms);
     var free = pets.filter(function (p) { return !p.busy && !p.asleep && !p.perch; }).sort(function (a, b) { return unitsApart(a, to) - unitsApart(b, to); });
@@ -624,7 +621,7 @@
       note(watcher.def.name + " watches " + p.def.name + " play.");
     }
   }
-  function beside(p, s) { return s.fx + (p.fx > s.fx ? 1 : -1) * 11 * U / W; }
+  function beside(p, s) { return s.fx + (p.fx > s.fx ? 1 : -1) * 0.7 / SIZE.wide; }
   function chase(p, to) {
     var tk = engage(p); ballUser = p; perk(p);
     $("say").textContent = p.def.name + " runs after the ball.";
@@ -661,8 +658,8 @@
   /* ---- the feather wand ---- */
   var hunters = [], huntTimer = 0;
   function startHunt(chosen) {
-    var near = pets.filter(function (p) { return p !== chosen && !p.busy && !p.asleep; }).sort(function (a, b) { return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || (a.def.species === "cat" ? 0 : 1) - (b.def.species === "cat" ? 0 : 1); });
-    hunters = (chosen ? [chosen] : []).concat(near).slice(0, 2);
+    var near = pets.filter(function (p) { return p !== chosen && !p.busy && !p.asleep && (p === sel || !p.perch); }).sort(function (a, b) { return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || (a.def.species === "cat" ? 0 : 1) - (b.def.species === "cat" ? 0 : 1); });
+    hunters = (chosen ? [chosen] : []).concat(near).slice(0, Math.random() < 0.3 ? 2 : 1);      // a second one joins now and then
     hunters.forEach(function (p) { join(p); });
     clearInterval(huntTimer); huntTimer = setInterval(hunt, 160);
     if (hunters.length) $("say").textContent = hunters.map(function (p) { return p.def.name; }).join(" and ") + (hunters.length > 1 ? " have" : " has") + " spotted the feather.";
@@ -674,8 +671,7 @@
     hunters.forEach(function (p, i) {
       var h = p.hunt; if (!h || p.pose === "pounce") return;
       if (p.moving && !p.walk) return;                           // still jumping down
-      if (p.moving) syncPos(p, true);
-      var here = p.moving ? p.spot : p, d = unitsApart(here, f), side = here.fx > f.fx ? 1 : -1;
+      var here = posNow(p), d = unitsApart(here, f), side = here.fx > f.fx ? 1 : -1;
       if (hunters.length > 1) side = i ? 1 : -1;                 // one on each side
       var goal = { fx: Math.max(0.09, Math.min(0.91, f.fx + side * 0.125)), ft: Math.max(0.12, Math.min(0.92, f.ft)) };
       if (h.back && now > h.back && !p.moving) {                 // after a pounce, back off to its own side
@@ -757,9 +753,8 @@
 
   /* ---- the buttons: the same things, without dragging ---- */
   function actPet(p) {
-    var tk = engage(p), s = freeSpot(p, 10) || SPOTS.front;
+    var s = SPOTS.front, near = !p.perch && !p.moving && unitsApart(p, s) < 1.2, tk = engage(p), spot = near ? p : s;
     respond(p, "pet"); if (!tool) lookAt("pet", p);
-    var spot = spotTaken(p, "front") ? s : SPOTS.front;
     makeRoom(p, spot.fx, spot.ft);
     walkTo(p, spot.fx, spot.ft, function () {
       if (p.token !== tk) return;
@@ -931,8 +926,10 @@
       if (view) view.refresh();
     },
     bed: function () {
-      var p = sel, tk = engage(p);
-      goSpot(p, "bed", function () {
+      var p = sel, other = pets.filter(function (o) { return o !== p && o.place === "bed"; })[0];
+      if (other) { note(other.def.name + " has the bed just now."); return; }
+      var tk = engage(p);
+      goPlace(p, "bed", function () {
         if (p.token !== tk) return;
         sleep(p); p.busy = false; p.nextAt = Date.now() + rand(40000, 70000);
         note(p.def.name + " is having a nap.");
@@ -1068,7 +1065,7 @@
           var old = document.querySelector('#chips [data-id="' + id + '"] .px');
           if (old) { picture.className = "face"; picture.setAttribute("aria-hidden", "true"); old.replaceWith(picture); }
         },
-        lost: function () { view = null; pets.forEach(function (p) { p.perch = ""; }); room.classList.remove("is-3d"); }
+        lost: function () { view = null; pets.forEach(function (p) { if (p.perch && perchNames(p).indexOf(p.perch) < 0) { p.perch = p.place = ""; } }); room.classList.remove("is-3d"); }
       });
     }).then(function (v) { view = v; view.finds(); room.classList.add("is-3d"); }).catch(function () {}).then(function () { clearTimeout(late); show(); });
   }
