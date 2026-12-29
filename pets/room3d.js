@@ -68,18 +68,18 @@ export async function start(api) {
   /* ---------- the room: 1 unit = 16 pet pixels ---------- */
   // The walls and floor run on past the camera (LONG), so they fill the view whatever its shape.
   const HALF = 6.1, BACK = -2.4, FRONT = 3.0, TALL = 6.2, LONG = 17;
-  const WIN = { x: -2.9, y: 2.2, w: 1.75, h: 1.5 };
+  const WIN = { x: -2.9, y: 2.42, w: 2.3, h: 1.94 };
   const lampAt = new T.Vector3(3.76, 1.98, BACK + 0.42);
-  const PLANT = { x: 1.72, y: 1.19, z: BACK + 0.42 }, BED = place(0.9, 0.6), where = n => place(api.places[n].fx, api.places[n].ft), FOOD = where("food"), WATER = where("water");
+  const PLANT = { x: 1.64, y: 1.19, z: BACK + 0.42 }, BED = place(0.9, 0.6), where = n => place(api.places[n].fx, api.places[n].ft), FOOD = where("food"), WATER = where("water"), [RX, RZ] = [-0.05, 0.55];
   // Where cats can jump up to, and which way they face there.
   const PERCH = api.perches;
 
   /* ---------- camera ---------- */
   // Each view is a list of points that have to be in the picture. From its direction (yaw, tilt) the camera backs off
   // just far enough to show them all, whatever the shape of the stage. `aim` then glides from view to view.
-  const [RX, RZ] = [0, 0.55], [bedX, bedZ] = BED, binX = where("bin")[0];
+  const [bedX, bedZ] = BED, binX = where("bin")[0];
   const VIEWS = {
-    room: { yaw: 0, tilt: 0.2, points: [[binX - 0.45, 0, -1.3], [WATER[0] - 0.4, 0, WATER[1]], [bedX + 1.15, 0, bedZ], [PERCH.treeLow.x + 0.55, 1.6, PERCH.treeLow.z], [PERCH.treeHigh.x, 3.2, PERCH.treeHigh.z], [WIN.x, 3.95, BACK], [-4.7, 0, 2.3], [4.7, 0, 2.3]] },
+    room: { yaw: 0, tilt: 0.2, points: [[binX - 0.45, 0, -1.3], [WATER[0] - 0.4, 0, WATER[1]], [bedX + 1.15, 0, bedZ], [PERCH.treeLow.x + 0.55, 1.6, PERCH.treeLow.z], [PERCH.treeHigh.x, PERCH.treeHigh.y + 1.35, PERCH.treeHigh.z], [WIN.x, WIN.y + WIN.h / 2 + 0.6, BACK], [-4.7, 0, 2.3], [4.7, 0, 2.3]] },
     play: { yaw: 0, tilt: 0.25, points: [[RX - 3.2, 0, RZ - 1], [RX + 3.2, 0, RZ - 1], [RX - 2.7, 0, RZ + 1.4], [RX + 2.7, 0, RZ + 1.4], [RX, 2, RZ - 1.2]] },
     food: { yaw: 0.3, tilt: 0.24, points: [[binX - 0.4, 0, -1.3], [binX, 1.7, -1.5], [WATER[0] - 0.35, 0, WATER[1] + 0.9], [FOOD[0] + 1.9, 0, FOOD[1]], [FOOD[0] + 0.9, 0, FOOD[1] + 1.2]] }
   };
@@ -96,10 +96,10 @@ export async function start(api) {
       const r = x * over.x + z * over.z, u = x * up3.x + y * up3.y + z * up3.z, d = x * dir.x + y * dir.y + z * dir.z;
       e[0] = Math.max(e[0], r - wide * d); e[1] = Math.min(e[1], r + wide * d); e[2] = Math.max(e[2], u - tall * d); e[3] = Math.min(e[3], u + tall * d);
     }
-    const back = Math.max((e[0] - e[1]) / 2 / wide, (e[2] - e[3]) / 2 / tall), far = Math.max(4.6, back), r = (e[0] + e[1]) / 2, u = (e[2] + e[3]) / 2;
+    const back = Math.max((e[0] - e[1]) / 2 / wide, (e[2] - e[3]) / 2 / tall), r = (e[0] + e[1]) / 2, u = (e[2] + e[3]) / 2;
     // the point looked at is on the view line, level with the middle of the listed points
     const mid = points.reduce((m, [x, y, z]) => m + (x * dir.x + y * dir.y + z * dir.z) / points.length, 0), at = i => over.getComponent(i) * r + up3.getComponent(i) * u + dir.getComponent(i) * mid;
-    return [at(0), at(1), at(2), far + mid, yaw, tilt];
+    return [at(0), at(1), at(2), Math.max(4.4, back + mid), yaw, tilt];
   }
   let yaw = 0, yawTo = 0, pitch = 0, pitchTo = 0, cam = null, shown = "";      // yaw and pitch: how far the visitor has turned the view
   const drift = [0, 0, 0, 0, 0, 0];
@@ -125,7 +125,7 @@ export async function start(api) {
     box(24, 12, 0.1, shade, 0, U + 6, BACK - 0.22); box(24, 4, 0.1, shade, 0, B - 2, BACK - 0.22);
     box(12, 12, 0.1, shade, L - 6, 2, BACK - 0.22); box(12, 12, 0.1, shade, R + 6, 2, BACK - 0.22);
   }
-  const { lampShade, picture, seasonal, bulbs, leaf, leafy, finds: FINDS } = decorate(T, { add, mat, still, HALF, BACK, FRONT, TALL, LONG, WIN, PLANT, BED, FOOD, WATER, lampAt, portrait: painting });
+  const { lampShade, picture, seasonal, bulbs, leaf, leafy, finds: FINDS } = decorate(T, { perches: PERCH, rug: [RX, RZ], add, mat, still, HALF, BACK, FRONT, TALL, LONG, WIN, PLANT, BED, FOOD, WATER, lampAt, portrait: painting });
   merge(still); Object.values(seasonal).forEach(g => { merge(g); g.visible = false; scene.add(g); });
 
   /* ---------- lights ---------- */
@@ -144,7 +144,7 @@ export async function start(api) {
   // Painted on a 96 x 72 grid at 5 dots a unit. The view itself changes slowly, so it is kept and only the weather is redrawn.
   const DOTS = 5, outside = document.createElement("canvas"), view = document.createElement("canvas"); outside.width = view.width = 96 * DOTS; outside.height = view.height = 72 * DOTS;
   const outsideTex = new T.Texture(outside); outsideTex.colorSpace = T.SRGBColorSpace; outsideTex.generateMipmaps = false; outsideTex.minFilter = T.LinearFilter;
-  { const m = new T.Mesh(new T.PlaneGeometry(6, 4.5), new T.MeshBasicMaterial({ map: outsideTex, toneMapped: false })); m.position.set(-2.75, 2.1, BACK - 1.6); scene.add(m); }
+  { const m = new T.Mesh(new T.PlaneGeometry(8, 6), new T.MeshBasicMaterial({ map: outsideTex, toneMapped: false })); m.position.set(-2.75, 2.3, BACK - 1.6); scene.add(m); }
   const ca = new T.Color(), cb = new T.Color();
   const blend = (x, y, t) => "#" + ca.set(x).lerp(cb.set(y), clamp(t, 0, 1)).getHexString();
   const LAND = { spring: ["#a9c97a", "#6ea04a", "#98c46a"], summer: ["#87a55e", "#5b7d3a", "#6f9a47"], autumn: ["#b99a55", "#8d7a3a", "#d27a2e"], winter: ["#d5dee6", "#f1f4f5", ""] };
@@ -260,6 +260,10 @@ export async function start(api) {
     // Which way the window faces is made up: these angles are chosen so the light reaches the rug.
     const a = up ? mix(-0.15, 0.95, along) : 0.45, el = up ? mix(0.36, 0.62, height) : 0.6;
     sun.position.set(WIN.x - Math.sin(a) * Math.cos(el) * 14, WIN.y + Math.sin(el) * 14, BACK - Math.cos(a) * Math.cos(el) * 14); sun.target.position.set(WIN.x, WIN.y, BACK);
+    // The shadow map has to cover all that can be seen: whatever is outside it would count as sunlit.
+    { const c = sun.shadow.camera, z = beam.copy(sun.position).sub(sun.target.position).normalize(), x = over.set(z.z, 0, -z.x).normalize(), y = up3.crossVectors(z, x), b = [1e9, -1e9, 1e9, -1e9];
+      for (const px of [-HALF, HALF]) for (const py of [0, TALL]) for (const pz of [BACK, 9]) { const q = dir.set(px, py, pz).sub(sun.target.position), u = q.dot(x), v = q.dot(y); b[0] = Math.min(b[0], u); b[1] = Math.max(b[1], u); b[2] = Math.min(b[2], v); b[3] = Math.max(b[3], v); }
+      Object.assign(c, { left: b[0], right: b[1], bottom: b[2], top: b[3] }); c.updateProjectionMatrix(); }
     sun.color.set(up ? blend("#fff0cf", "#ff9a55", low) : "#9db4ff");
     sun.intensity = (up ? mix(2.6, 4.6, smooth(0, 0.35, height)) : 1.5) * (1 - 0.95 * smooth(0.1, 0.75, grey));
     sky.color.set(blend(blend(blend("#7f8fd0", "#fff6e6", day), "#ffc79a", low * 0.6), blend("#7f8fd0", "#dfe8f0", day), grey * 0.7));
@@ -302,7 +306,7 @@ export async function start(api) {
   const ring = new T.Mesh(new T.RingGeometry(0.84, 0.9, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x2f7f7b, transparent: true, opacity: 0.75, depthWrite: false })); scene.add(ring);
   const toys = things(T, { add, mat, merge, scene, FOOD, WATER, at: { bin: where("bin"), jug: where("jug"), basket: where("basket") } }), ball = toys.ball;
   // Things on the floor that pets walk round: middle, and how far to keep off.
-  const BLOCKS = [[...where("bin"), 0.95, 0.6], [...where("basket"), 0.95, 0.6]];
+  const BLOCKS = [[...where("bin"), 0.95, 0.6], [...where("basket"), 0.95, 0.6], [5.15, -1.7, 1, 0.55]];
 
   let before = 0;                                                  // when the last frame was, 0 until the room has opened
   const drops = [];                                                // hearts and the falling leaf

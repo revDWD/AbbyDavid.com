@@ -113,7 +113,7 @@ export function decorate(T, k) {
   /* ---------- the portrait, in a carved gilt frame ---------- */
   let picture;
   {
-    const g = new T.Group(); g.position.set(0.1, 2.72, BACK + 0.02); still.add(g);
+    const g = new T.Group(); g.position.set(0.22, 2.78, BACK + 0.02); g.scale.setScalar(1.16); still.add(g);
     const w = 1.08, h = 1.35, art = new T.Texture(k.portrait); art.colorSpace = T.SRGBColorSpace; art.minFilter = T.LinearMipmapLinearFilter; art.anisotropy = 8; art.needsUpdate = true;
     picture = mat(0xffffff, { map: art, roughness: 0.6, emissive: 0xffe2bd, emissiveMap: art, emissiveIntensity: 0 }); add(new T.PlaneGeometry(w, h), picture, 0, 0, 0.03, g, false);
     tube([V(0, h / 2 + 0.13, 0.03), V(0, h / 2 + 0.26, 0.1), V(0, h / 2 + 0.25, 0.24)], 0.013, brass, g, true, 14); const hood = add(new T.CylinderGeometry(0.035, 0.035, 0.52, 16), brass, 0, h / 2 + 0.235, 0.26, g); hood.rotation.z = Math.PI / 2;   // a little brass picture light
@@ -144,7 +144,7 @@ export function decorate(T, k) {
       lozenge(W / 2, 214, 168, C.gold); lozenge(W / 2, 204, 158, C.cream); lozenge(W / 2, 168, 128, C.deep); lozenge(W / 2, 126, 94, C.teal); star(W / 2, cy, 88, 16, C.cream, C.gold); star(W / 2, cy, 50, 8, C.red, C.deep); c.fillStyle = C.gold; c.beginPath(); c.arc(W / 2, cy, 12, 0, 7); c.fill();
       for (let i = 0; i < 9000; i++) { c.fillStyle = R() < 0.5 ? "rgba(255,240,210,.07)" : "rgba(30,10,4,.08)"; c.fillRect(f + R() * (W - 2 * f), R() * H, 1.5, 5); }
     });
-    const m = add(new T.PlaneGeometry(4.6, 1.75), mat(0xffffff, { map: rug, alphaTest: 0.5, roughness: 1 }), 0.15, 0.014, 0.35, still, false); m.rotation.x = -Math.PI / 2;
+    const m = add(new T.PlaneGeometry(6.2, 2.36), mat(0xffffff, { map: rug, alphaTest: 0.5, roughness: 1 }), k.rug[0], 0.014, k.rug[1], still, false); m.rotation.x = -Math.PI / 2;
   }
 
   /* ---------- cabinet and books ---------- */
@@ -169,16 +169,11 @@ export function decorate(T, k) {
     book(0.1, 0.62, tones[7], x + 0.2, 1, 0.2);
     // three lying flat, spines out
     [[0.68, 0.11, 7, 0.04], [0.6, 0.09, 0, -0.05], [0.54, 0.1, 8, 0.08]].reduce((y, [w, h, m, turn]) => {
-      const b = new T.Group(); b.position.set(0.44, y, 0.03); b.rotation.y = turn; g.add(b);
+      const b = new T.Group(); b.position.set(0.6, y, 0.03); b.rotation.y = turn; g.add(b);
       soft(w, 0.016, 0.44, 0.006, tones[m], 0, 0.008, 0, b); soft(w, 0.016, 0.44, 0.006, tones[m], 0, h - 0.008, 0, b); soft(w - 0.03, h - 0.03, 0.4, 0.005, paper, 0, h / 2, -0.012, b);
       const s = add(new T.CylinderGeometry(h / 2, h / 2, w, 12, 1, false, -Math.PI / 2, Math.PI), tones[m], 0, h / 2, 0.215, b); s.rotation.z = Math.PI / 2; s.scale.z = 0.4; for (const q of [-0.36, 0.36]) { const r = add(new T.CylinderGeometry(h / 2 + 0.003, h / 2 + 0.003, 0.014, 12, 1, true, -Math.PI / 2, Math.PI), gold, w * q, h / 2, 0.216, b, false); r.rotation.z = Math.PI / 2; r.scale.z = 0.43; }
       return y + h + 0.002;
     }, 0.225);
-    // rope basket of yarn
-    const rope = [mat(0xd8b783), mat(0xcaa56c)], bx = 0.99;
-    for (let i = 0; i < 9; i++) { const t = i / 8, r = ring(0.17 + Math.sin(t * 2.4) * 0.055, 0.025, i === 6 || i === 7 ? teal : rope[i % 2], bx, 0.245 + i * 0.043, 0.02, g); r.rotation.x = Math.PI / 2; }
-    add(new T.CylinderGeometry(0.19, 0.16, 0.3, 20), dark, bx, 0.4, 0.02, g); add(new T.SphereGeometry(0.1, 18, 14), coral, bx - 0.07, 0.62, 0.05, g);
-    const wool = mat(0xe0b34e); add(new T.SphereGeometry(0.09, 16, 12), wool, bx + 0.09, 0.61, 0.01, g); for (let i = 0; i < 6; i++) { const r = ring(0.089, 0.01, wool, bx + 0.09, 0.61, 0.01, g); r.rotation.set(i * 0.9, i * 1.7, 0); }
   }
 
   /* ---------- plant: arching leaves in a glazed pot ---------- */
@@ -208,7 +203,7 @@ export function decorate(T, k) {
 
   /* ---------- covered wagon ---------- */
   {
-    const w = new T.Group(); w.position.set(0.31, 1.19, 0.02); w.rotation.y = -0.22; w.scale.setScalar(0.86); top.add(w);
+    const w = new T.Group(); w.position.set(0.43, 1.19, 0.02); w.rotation.y = -0.22; w.scale.setScalar(0.84); top.add(w);
     soft(0.76, 0.03, 0.34, 0.01, oakH, 0, 0.2, 0, w);
     for (const s of [-1, 1]) { for (let i = 0; i < 2; i++) soft(0.78, 0.052, 0.022, 0.008, i ? oakH : nutH, 0, 0.235 + i * 0.056, s * 0.17, w); soft(0.022, 0.11, 0.35, 0.008, nutH, s * 0.38, 0.262, 0, w); for (const x of [-0.25, 0, 0.25]) soft(0.022, 0.12, 0.014, 0.005, dark, x, 0.262, s * 0.186, w); }
     const g = new T.CylinderGeometry(1, 1, 0.86, 28, 36, true, 0, Math.PI), p = g.attributes.position;      // canvas, sagging between its hoops
@@ -234,14 +229,44 @@ export function decorate(T, k) {
     add(new T.SphereGeometry(0.025, 12, 8), brass, 0, 0.97, 0, g, false);
   }
 
+  /* ---------- cat tree: the platforms are the treeLow and treeHigh perches in LAYOUT ---------- */
+  {
+    const { treeLow: low, treeHigh: high } = k.perches, g = new T.Group(); still.add(g);
+    const plush = mat(0xefe0c2, { roughness: 1 }), under = mat(0x8f5a35, { map: grainH, roughness: 0.6 });
+    const coil = paint(64, 128, (c, w, h) => { c.fillStyle = "#d9b981"; c.fillRect(0, 0, w, h); for (let y = -16; y < h + 16; y += 16) { const f = c.createLinearGradient(0, y, 0, y + 16); f.addColorStop(0, "rgba(92,52,18,.75)"); f.addColorStop(0.35, "rgba(255,240,205,.35)"); f.addColorStop(0.7, "rgba(150,98,46,.1)"); f.addColorStop(1, "rgba(92,52,18,.75)"); c.fillStyle = f; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y - 4); c.lineTo(w, y + 12); c.lineTo(0, y + 16); c.fill(); for (let x = 2; x < w; x += 8) { c.strokeStyle = "rgba(112,68,28,.35)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y + 14); c.lineTo(x + 6, y + 1); c.stroke(); } } }, 1, 1);
+    // A post wrapped in rope, from one height to another.
+    const post = (x, z, from, to, r = 0.095) => {
+      const t = coil.clone(); t.repeat.set(4, (to - from) / 0.42); t.needsUpdate = true;
+      add(new T.CylinderGeometry(r, r, to - from, 24), mat(0xffffff, { map: t, roughness: 1 }), x, (from + to) / 2, z, g);
+      for (const y of [from + 0.035, to - 0.035]) add(new T.CylinderGeometry(r + 0.018, r + 0.018, 0.07, 24), nutV, x, y, z, g);
+    };
+    // A platform: a board with a deep cushion whose top is exactly at y, and a low bolster along the back.
+    const platform = (x, y, z, w, d, cover) => {
+      soft(w, 0.06, d, 0.028, under, x, y - 0.17, z, g); soft(w - 0.02, 0.15, d - 0.02, 0.07, cover, x, y - 0.075, z, g);
+      const piping = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => [x + a * (w / 2 - 0.02), z + b * (d / 2 - 0.02)]);
+      for (let i = 0; i < 4; i++) { const [a, b] = [piping[i], piping[i + 1]]; add(new T.CylinderGeometry(0.014, 0.014, Math.hypot(b[0] - a[0], b[1] - a[1]) - 0.1, 6), cream, (a[0] + b[0]) / 2, y - 0.075, (a[1] + b[1]) / 2, g, false).rotation.set(i % 2 ? Math.PI / 2 : 0, 0, i % 2 ? 0 : Math.PI / 2); }
+    };
+    const top = [high.x - 0.02, high.z + 0.02], step = [low.x + 0.04, low.z + 0.02];
+    soft(1.7, 0.09, 1.16, 0.04, under, 5.08, 0.05, -1.75, g); soft(1.62, 0.06, 1.08, 0.03, plush, 5.08, 0.105, -1.75, g);
+    post(top[0] - 0.3, top[1] - 0.12, 0.12, high.y - 0.19, 0.11); post(top[0] + 0.02, top[1] - 0.3, 0.12, high.y - 0.19);
+    post(step[0] + 0.24, step[1] + 0.02, 0.12, low.y - 0.19, 0.11); post(step[0] - 0.1, step[1] - 0.3, 0.12, low.y - 0.19);
+    platform(step[0], low.y, step[1], 1.02, 0.96, mat(0x3f8a83, { roughness: 1 })); platform(top[0], high.y, top[1], 1.08, 0.98, mat(0x3f8a83, { roughness: 1 }));
+  }
+
   /* ---------- pet bed and bowls ---------- */
   {
     const g = new T.Group(); g.position.set(BED[0], 0, BED[1]); still.add(g);
-    const knit = paint(128, 128, (c, w, h) => { c.fillStyle = "#fff"; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) for (let y = -8; y < h; y += 8) { c.strokeStyle = "rgba(70,12,4,.32)"; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 1, y); c.lineTo(x + 8, y + 7); c.lineTo(x + 15, y); c.stroke(); } }, 46, 5);
-    const rim = new T.TorusGeometry(0.93, 0.165, 18, 96), p = rim.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), a = Math.atan2(y, x), r = Math.hypot(x, y) - 0.93, puff = 1 + 0.05 * Math.abs(Math.sin(a * 7)) - 0.03; p.setXYZ(i, Math.cos(a) * (0.93 + r * puff), Math.sin(a) * (0.93 + r * puff), p.getZ(i) * puff * 1.05); }
-    rim.computeVertexNormals(); const m = add(rim, mat(0xc4503a, { map: knit, roughness: 1 }), 0, 0.16, 0, g); m.rotation.x = -Math.PI / 2; m.scale.set(1, 0.64, 1);
-    const pad = add(new T.SphereGeometry(0.86, 40, 14), mat(0xf4e6c8, { roughness: 1 }), 0, 0.05, 0, g, false); pad.scale.set(1, 0.13, 0.64);
+    // A plush ring, high at the back and low in front, round a buttoned cushion.
+    const fleece = paint(256, 256, (c, w, h) => { const R = some(63); c.fillStyle = "#fff"; c.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { const x = R() * w, y = R() * h, q = 3 + R() * 5, a = R() * 6; c.strokeStyle = i % 3 ? `rgba(120,82,44,${0.05 + R() * 0.13})` : "rgba(255,252,240,.5)"; c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, q, a, a + 3.4); c.stroke(); } }, 9, 2);
+    const rim = new T.TorusGeometry(1, 0.2, 20, 96), p = rim.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), a = Math.atan2(y, x), out = Math.hypot(x, y) - 1, back = 0.5 + 0.5 * Math.sin(a), size = mix(0.62, 1.12, back) * (1 - 0.05 * Math.exp(-((Math.sin(a * 4) / 0.12) ** 2))), r = 0.92 + out * size;
+      p.setXYZ(i, Math.cos(a) * r, p.getZ(i) * size * 1.12 + 0.2 * size, -Math.sin(a) * (0.6 + out * size));
+    }
+    rim.computeVertexNormals(); add(rim, mat(0xe9d6b3, { map: fleece, roughness: 1 }), 0, 0, 0, g);
+    const pad = new T.SphereGeometry(1, 48, 24), q = pad.attributes.position, dips = [[0, 0], [-0.42, 0.02], [0.42, 0.02], [-0.21, 0.25], [0.21, 0.25], [-0.21, -0.25], [0.21, -0.25]];
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i) * 0.86, z = q.getZ(i) * 0.55; q.setXYZ(i, x, 0.05 + q.getY(i) * 0.12 - (q.getY(i) > 0 ? dips.reduce((n, [a, b]) => n + 0.035 * Math.exp(-(((x - a) ** 2 + (z - b) ** 2) / 0.005)), 0) : 0), z); }
+    pad.computeVertexNormals(); add(pad, mat(0xbf5540, { roughness: 1 }), 0, 0, 0, g, false);
     for (const [body, inside, x, water] of [[0x2f7f7b, 0x3f9794, WATER[0], true], [0xc2492f, 0xe9d3ad, FOOD[0], false]]) {
       const c = mat(body, glaze); turned([[0, 0.002], [0.27, 0.002], [0.295, 0.02], [0.275, 0.1], [0.25, 0.18], [0.235, 0.2], [0.215, 0.19], [0.19, 0.12], [0, 0.1]], c, x, 0, FOOD[1], still, true, 40);
       const s = ring(0.277, 0.009, cream, x, 0.1, FOOD[1], still, false); s.rotation.x = Math.PI / 2; add(new T.CylinderGeometry(water ? 0.195 : 0.212, water ? 0.18 : 0.2, 0.01, 32), mat(inside, { roughness: 0.6 }), x, water ? 0.118 : 0.15, FOOD[1], still, false);
@@ -252,7 +277,7 @@ export function decorate(T, k) {
   const seasonal = { lights: new T.Group(), flowers: new T.Group(), leaves: new T.Group(), halloween: new T.Group() };
   const bulbs = [0xcf5d42, 0xf3c862, 0x4c9b95].map(c => mat(c, { emissive: c, roughness: 0.3 }));
   {
-    const pts = []; for (let i = 0; i <= 80; i++) pts.push(V(mix(-HALF, HALF, i / 80), 3.98 - 0.22 * Math.abs(Math.sin(i / 80 * Math.PI * 4)), BACK + 0.1));
+    const pts = []; for (let i = 0; i <= 80; i++) pts.push(V(mix(-HALF, HALF, i / 80), 4.5 - 0.22 * Math.abs(Math.sin(i / 80 * Math.PI * 4)), BACK + 0.1));
     tube(pts, 0.011, ink, seasonal.lights, false, 120);
     for (let i = 2, n = 0; i < 80; i += 4, n++) { const { x, y, z } = pts[i]; add(new T.CylinderGeometry(0.022, 0.028, 0.05, 10), dark, x, y - 0.03, z, seasonal.lights, false); turned([[0, -0.15], [0.02, -0.135], [0.05, -0.07], [0.035, -0.01], [0, 0]], bulbs[n % 3], x, y - 0.045, z, seasonal.lights, false, 12); }
     const petals = [0xf6cf6a, 0xf3b9a8, 0xc6aee6].map(c => mat(c, { roughness: 0.7 })), heart = mat(0xe39a2c);
@@ -261,7 +286,7 @@ export function decorate(T, k) {
       for (let n = 0; n < 6; n++) { const q = add(new T.SphereGeometry(0.042, 10, 7), petals[i % 3], Math.cos(n * TAU / 6) * 0.05, Math.sin(n * TAU / 6) * 0.05, 0, f); q.scale.set(1.15, 0.72, 0.3); q.rotation.z = n * TAU / 6; } add(new T.SphereGeometry(0.024, 10, 8), heart, 0, 0, 0.014, f);
     }
     [[-3.6, -0.6], [-2.9, 0.2], [-1.5, 1.55], [-3.9, 0.7], [0.9, 1.75], [3.7, -0.9], [-0.6, -1.7]].forEach(([x, z], i) => { const c = [[0xb23c22, 0xd8622f], [0xd08a24, 0xefbf4a], [0xb8611f, 0xe08a35]][i % 3], l = add(leaf(0.32, 0.2, 0.9, ...c), leafy, x, 0.09, z, seasonal.leaves); l.rotation.set(0.1, i * 1.3, 0.12); });
-    const px = 1.05, pz = -1.9, skin = mat(0xe07c28, { roughness: 0.55 }), g = new T.SphereGeometry(0.31, 64, 24), p = g.attributes.position;
+    const px = 0.72, pz = -1.85, skin = mat(0xe07c28, { roughness: 0.55 }), g = new T.SphereGeometry(0.31, 64, 24), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = 1 - 0.1 * Math.abs(Math.cos(a * 5)) ** 3, dip = Math.exp(-((Math.hypot(x, z) / 0.1) ** 2)); p.setXYZ(i, x * r, y * 0.78 - Math.sign(y) * dip * 0.05, z * r); }
     g.computeVertexNormals(); add(g, skin, px, 0.23, pz, seasonal.halloween); tube([V(px, 0.42, pz), V(px + 0.01, 0.5, pz), V(px + 0.06, 0.57, pz)], 0.028, mat(0x6d7f3a), seasonal.halloween);
   }

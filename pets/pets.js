@@ -58,7 +58,7 @@
     sill:     { fx: 0.24, ft: 0.16, x: -2.85, y: 1.395, z: -2.16, face: -0.3,  text: "{n} hopped up on the windowsill." },
     cabinet:  { fx: 0.73, ft: 0.16, x: 2.43,  y: 1.19,  z: -2.04, face: -1.45, text: "{n} hopped up on the cabinet." },
     treeLow:  { fx: 0.93, ft: 0.2,  x: 5.35,  y: 0.95,  z: -1.55, face: -2.2,  text: "{n} climbed onto the cat tree." },
-    treeHigh: { fx: 0.93, ft: 0.2,  x: 4.75,  y: 1.85,  z: -1.85, face: -1.2,  text: "{n} climbed to the top of the cat tree." }
+    treeHigh: { fx: 0.93, ft: 0.2,  x: 4.75,  y: 2.25,  z: -1.85, face: -1.2,  text: "{n} climbed to the top of the cat tree." }
   };
   var HOMES = [
     { fx: 0.46, ft: 0.62, pose: "stand", dir: 1 },
