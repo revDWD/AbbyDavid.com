@@ -57,7 +57,7 @@
     sill:     { fx: 0.24, ft: 0.16, x: -2.85, y: 1.395, z: -2.16, face: -0.3,  text: "{n} hopped up on the windowsill." },
     cabinet:  { fx: 0.73, ft: 0.16, x: 2.43,  y: 1.19,  z: -2.04, face: -1.45, text: "{n} hopped up on the cabinet." },
     treeLow:  { fx: 0.93, ft: 0.2,  x: 5.35,  y: 0.95,  z: -1.55, face: -2.2,  text: "{n} climbed onto the cat tree." },
-    treeHigh: { fx: 0.93, ft: 0.2,  x: 4.75,  y: 1.85,  z: -1.85, face: -1.2,  text: "{n} climbed to the top of the cat tree." }
+    treeHigh: { fx: 0.93, ft: 0.2,  x: 4.75,  y: 2.25,  z: -1.85, face: -1.2,  text: "{n} climbed to the top of the cat tree." }
   };
   var HOMES = ["front", "side", "treeHigh", "bed"];      // where each pet starts, in the order of PETS
   // Things to pick up or fill, and where pets stand to eat and drink.
@@ -125,13 +125,16 @@
 
   function measure() {
     W = stage.clientWidth; H = stage.clientHeight;
-    U = Math.max(2, Math.round(W / 128));
+    U = Math.max(2, Math.round(W / 160));
     floorTop = H * 0.52; floorH = H * 0.48;
     stage.style.setProperty("--u", U);
   }
-  function footY(p) { return floorTop + p.ft * floorH; }
+  // The flat room is a little wider than fx 0 to 1, so that what stands at the sides fits in: these go from fx to pixels and back.
+  function across(fx) { return (fx + 0.06) / 1.12 * W; }
+  function backAcross(x) { return x / W * 1.12 - 0.06; }
+  function footY(p) { var up = PERCHES[p.perch]; return up ? floorTop + (up.z - SIZE.back) / SIZE.deep * floorH - up.y * 16 * U : floorTop + p.ft * floorH; }
   function place(p) {
-    var x = Math.max(0, Math.min(W - 32 * U, p.fx * W - 16 * U));
+    var up = PERCHES[p.perch], x = Math.max(-6 * U, Math.min(W - 26 * U, across(up ? up.x / SIZE.wide + 0.5 : p.fx) - 16 * U));
     var y = footY(p) - 22 * U;
     p.el.style.transform = "translate3d(" + Math.round(x) + "px," + Math.round(y) + "px,0)";
   }
@@ -140,10 +143,10 @@
 
   /* ---------- pets ---------- */
   // Poses only the 3D pets have, and the nearest pixel one for the flat room.
-  var FLAT = { arch: "happy", reach: "happy", pounce: "happy", stalk: "lie", roll: "lie", groom: "sit", yawn: "sit", scratch: "sit", shake: "stand", beg: "happy", knead: "sit" };
+  var FLAT = { arch: "happy", reach: "happy", pounce: "happy", stalk: "lie", roll: "lie", groom: "sit", yawn: "sit", scratch: "sit", shake: "stand", beg: "sit", knead: "sit" };
   function setPose(p, pose) {
     p.pose = pose;
-    p.px.dataset.pose = FLAT[pose] || pose;
+    p.px.dataset.pose = FLAT[pose] || pose; p.px.dataset.act = pose;
     p.asleep = false; p.el.classList.remove("asleep");
   }
   function setDir(p, d) { p.dir = d; p.px.style.setProperty("--r", d > 0 ? 0 : 1); }
@@ -178,12 +181,13 @@
     p.moving = false;
   }
 
+  function hopOver(p) { p.el.style.transitionDuration = reduce ? "0s" : "0.4s"; place(p); setZ(p); }       // up or down, in the flat room
   // how: { speed: times walking pace, ms: exact time to take, pose: what it looks like on the way, place: the name of the spot it is claiming }
   function walkTo(p, fx, ft, done, how) {
     how = how || {};
     clearTimeout(p.timer); p.place = how.place || "";
     if (p.perch) {                          // jump down first
-      p.perch = ""; p.walk = null; p.moving = true;
+      p.perch = ""; p.walk = null; p.moving = true; hopOver(p);
       p.timer = setTimeout(function () { p.moving = false; walkTo(p, fx, ft, done, how); }, reduce ? 0 : 750);
       return;
     }
@@ -244,7 +248,7 @@
     walkTo(p, s.fx, s.ft, function () {
       settle(p, up ? "sit" : s.pose, up ? 1 : s.dir);
       if (up) {
-        p.perch = name; place(p); p.nextAt = Date.now() + rand(20000, 45000);
+        p.perch = name; hopOver(p); p.nextAt = Date.now() + rand(20000, 45000);
         var pals = name.indexOf("tree") === 0 && SISTERS.indexOf(p.def.id) >= 0 && pets.some(function (o) { return o !== p && o.perch.indexOf("tree") === 0 && SISTERS.indexOf(o.def.id) >= 0; });
         note(pals ? "Elda and Svetlana are sharing the cat tree." : s.text.replace("{n}", p.def.name));
       }
@@ -399,7 +403,7 @@
         var h = document.createElement("span");
         h.innerHTML = HEART.replace("HC", "float-heart");
         var svg = h.firstChild;
-        svg.style.left = Math.round(p.fx * W - 10 + (i - 1) * 16) + "px";
+        svg.style.left = Math.round(across(p.fx) - 10 + (i - 1) * 16) + "px";
         svg.style.top = Math.round(footY(p) - 22 * U - 4) + "px";
         fx.appendChild(svg);
         setTimeout(function () { if (svg.parentNode) svg.parentNode.removeChild(svg); }, 1400);
@@ -492,10 +496,13 @@
     var el = $("held"); el.hidden = !tool;
     ["scoop", "jug", "ball", "wand", "treat"].forEach(function (k) { stage.classList.toggle("holds-" + k, !!tool && tool.kind === k); });
     $("toyball").hidden = ballAt.shown || (!!tool && tool.kind === "ball");
+    $("aim").hidden = !tool || !tool.aim;
     if (!tool) return;
+    var now = tool.pin || tool;
     el.dataset.kind = tool.kind; el.classList.toggle("pouring", !!tool.pourAt);
     el.style.transitionDuration = tool.ms + "ms";
-    el.style.transform = "translate3d(" + Math.round(tool.fx * W) + "px," + Math.round(floorTop + tool.ft * floorH - tool.h * 16 * U) + "px,0)";
+    el.style.transform = "translate3d(" + Math.round(across(now.fx)) + "px," + Math.round(floorTop + now.ft * floorH - now.h * 16 * U) + "px,0)";
+    if (tool.aim) { var a = $("aim"); a.style.left = Math.round(across(tool.aim.fx)) + "px"; a.style.top = Math.round(floorTop + tool.aim.ft * floorH) + "px"; }
   }
   var POUR = 1100;
   // One short line over the room about what can be done next. Without anything in hand it fades after a while.
@@ -504,7 +511,7 @@
   function showHint() {
     var el = $("hint"), mine = tool && !tool.leaving && tool.mode !== "auto", text = "";
     if (mine) text = HINTS[tool.kind].replace("{n}", tool.who ? tool.who.def.name : "");
-    else if (!tool) text = focus.mode === "pet" ? "Stroke " + focus.pet.def.name + "'s head, chin or back." : focus.mode === "room" ? "Tap a pet, or pick up the scoop, jug, ball or feather." : "";
+    else if (!tool) text = focus.mode === "pet" ? "Stroke " + focus.pet.def.name + (view ? "'s head, chin or back." : "'s head or back.") : focus.mode === "room" ? "Tap a pet, or pick up the scoop, jug, ball or feather." : "";
     if (el.dataset.text === text) return;
     el.dataset.text = text; clearTimeout(hintTimer);
     if (text) el.textContent = text;
@@ -522,9 +529,16 @@
     if (kind === "wand") startHunt(chosen);
     else if (kind === "treat") startCoax(chosen);
     else if (kind !== "jug" && !sel.busy && !sel.asleep) perk(sel);
+    if (GOES[kind]) waitBy(sel);
     restTool(); setButtons();
     lookAt(GOES[kind] ? "food" : kind === "treat" ? "pet" : "play", chosen);
     return true;
+  }
+  // While the scoop or the jug is out, the chosen pet sits near the bowls, where it can be offered something.
+  function waitBy(p) {
+    if (p.busy || p.asleep) return;
+    p.nextAt = Date.now() + 9000;
+    walkTo(p, 0.225, 0.4, function () { settle(p, "sit", -1); }, { speed: 1.6 });
   }
   // Anything left hanging in the air goes home by itself after a while.
   function restTool() { clearTimeout(toolTimer); if (tool && tool.mode !== "auto") toolTimer = setTimeout(goHome, 25000); }
@@ -541,6 +555,7 @@
     var t = tool, home = PLACES[HOME[t.kind]];
     if (t.kind === "wand") endHunt();
     if (t.kind === "treat") endCoax();
+    if (GOES[t.kind] && !t.spent) comeForward(sel);
     t.leaving = true; showHint(); t.aim = null; t.pourAt = 0; clearTimeout(toolTimer);
     moveTool(home.fx, home.ft, 0.4, 380);
     setTimeout(function () { if (tool === t) dropTool(); }, reduce ? 0 : 380);
@@ -696,7 +711,7 @@
     if (!ballAt.shown) return;
     var b = ballNow();
     el.style.zIndex = 9 + Math.round(floorTop + b.ft * floorH);
-    el.style.transform = "translate3d(" + Math.round(b.fx * W - 2.5 * U) + "px," + Math.round(floorTop + (b.ft * floorH) - 4 * U - b.h * 16 * U) + "px,0)";
+    el.style.transform = "translate3d(" + Math.round(across(b.fx) - 2.5 * U) + "px," + Math.round(floorTop + (b.ft * floorH) - 4 * U - b.h * 16 * U) + "px,0)";
     if (!view && (ballAt.carry || ballLeft())) ballLoop = requestAnimationFrame(drawBall);
   }
   // Its whole way, worked out when it leaves the hand: over, bounces, off the walls and round the furniture, then a roll.
@@ -866,7 +881,7 @@
     heartFx(p, 1);
     if (!caught) return;
     var t = tool; h.rest = Date.now() + 1700; h.back = h.rest; t.next = [t.fx, t.ft, t.h];
-    t.pin = { fx: p.fx - side * 0.055, ft: p.ft + 0.05, h: 0.14 }; setPose(p, pick(["lie", "roll"])); drawHeld();
+    t.pin = { fx: p.fx - side * 0.055, ft: p.ft + 0.05, h: 0.14 }; setPose(p, hunters.length > 1 ? "lie" : pick(["lie", "roll"])); drawHeld();
     setTimeout(function () { if (tool === t && t.pin) letGo(); }, 1600);
   }
   function letGo() {                        // the feather slips free and goes back to the hand
@@ -1012,9 +1027,13 @@
   // The flat room's answer to the 3D room's probe(): what is under the pointer, and where in the room that is.
   function flatProbe(e) {
     var r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / W, y = e.clientY - r.top, el = document.elementFromPoint(e.clientX, e.clientY);
-    var hit = { fx: x, ft: Math.max(0.05, Math.min(1, (y + 6 * U - floorTop) / floorH)), h: Math.max(0.35, (floorTop - y) / (16 * U)) };
+    var hit = { fx: Math.max(0, Math.min(1, backAcross(x * W))), ft: Math.max(0.05, Math.min(1, (y + 6 * U - floorTop) / floorH)), h: Math.max(0.35, (floorTop - y) / (16 * U)) };
     if (!el || !stage.contains(el)) return hit;
     var pet = el.closest(".pet"), thing = el.closest("[data-thing]");
+    if (pet) {                              // things to pick up win over a pet that happens to be in front of them
+      var under = document.elementsFromPoint(e.clientX, e.clientY).map(function (x) { return x.closest(".bin, .jug, .bowl, .basket [data-thing], .ball"); }).filter(Boolean)[0];
+      if (under && !(stroke || grab && grab.kind === "pet")) { pet = null; thing = under; }
+    }
     if (pet) {
       hit.pet = byId(pet.dataset.id); var b = pet.getBoundingClientRect(), along = (e.clientX - b.left) / b.width;
       hit.part = (hit.pet.dir > 0 ? along > 0.62 : along < 0.38) ? "head" : "back";
