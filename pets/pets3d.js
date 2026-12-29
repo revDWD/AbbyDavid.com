@@ -256,7 +256,7 @@ export function buildPet(T, id, step = 0.026) {
   }
   // Ears: a squashed ball pulled into shape, cupped forward, pink or dark inside, thin at the rim.
   for (const [k, s] of [["-", -1], ["+", 1]]) {
-    const e = d.ears, ball = new T.SphereGeometry(1, 32, 22), p = ball.attributes.position, base = headAt(e.at, s), paint = [], back = rgb(e.back), inner = rgb(e.inside);
+    const e = d.ears, ball = new T.SphereGeometry(1, 24, 18), p = ball.attributes.position, base = headAt(e.at, s), paint = [], back = rgb(e.back), inner = rgb(e.inside);
     at["ear" + k] = base;
     for (let i = 0; i < p.count; i++) {
       const t = (p.getY(i) + 1) / 2, a = Math.atan2(p.getX(i), p.getZ(i)), cs = Math.cos(a), sn = Math.sin(a), round = Math.sqrt(Math.min(1, (1 - t) * 14));
@@ -284,17 +284,17 @@ export function buildPet(T, id, step = 0.026) {
   for (const [end, x, z, r] of [["hand-", 0.365, -0.115, 0.055], ["hand+", 0.365, 0.115, 0.055], ["foot-", -0.325, -0.13, 0.054], ["foot+", -0.325, 0.13, 0.054]]) {
     const L = d.leg, pad = rgb(d.pads);
     for (let i = 0; i < 4; i++) {
-      const a = (i - 1.5) * 0.5, fore = Math.cos(a) * r * L * 0.42, side = Math.sin(a) * r * L * 0.98, toe = new T.SphereGeometry(r * L * 0.52, 14, 10), under = new T.SphereGeometry(r * L * 0.2, 8, 6);
+      const a = (i - 1.5) * 0.5, fore = Math.cos(a) * r * L * 0.42, side = Math.sin(a) * r * L * 0.98, toe = new T.SphereGeometry(r * L * 0.52, 11, 8), under = new T.SphereGeometry(r * L * 0.2, 6, 4);
       toe.scale(1.2, 0.95, 0.74); toe.rotateY(-a * 0.5); toe.translate(x + fore, r * L * 0.5, z + side); append(toe, plain(toe, tint(x + fore, r * L * 0.5, z + side, "paw")), INDEX[end]);
       under.scale(1.2, 0.5, 0.9); under.translate(x + fore * 0.95, r * L * 0.04, z + side); append(under, plain(under, pad), INDEX[end]);
     }
-    const palm = new T.SphereGeometry(r * L * 0.42, 12, 8); palm.scale(0.95, 0.35, 1.2); palm.translate(x - r * L * 0.15, r * L * 0.1, z); append(palm, plain(palm, pad), INDEX[end]);
+    const palm = new T.SphereGeometry(r * L * 0.42, 9, 6); palm.scale(0.95, 0.35, 1.2); palm.translate(x - r * L * 0.15, r * L * 0.1, z); append(palm, plain(palm, pad), INDEX[end]);
   }
   // Eyelids: half-balls that turn over the eye from above and below. Jack's left pair is always shut.
   for (const [k, s] of [["-", -1], ["+", 1]]) {
     const e = d.eyes, gone = e.only && e.only !== s, c = headAt(e.at, s); at["lid" + k] = at["low" + k] = c;
     for (const n of ["lid", "low"]) {
-      const r = e.r * (gone ? 0.98 : n === "lid" ? 1.09 : 1.06), dome = new T.SphereGeometry(r, 24, 14, 0, TAU, 0, Math.PI / 2 + 0.06), p = dome.attributes.position, paint = [], a = n === "lid" ? 1.1 : -2.05, rim = rgb(e.lid || 0x3b2a22);
+      const r = e.r * (gone ? 0.98 : n === "lid" ? 1.09 : 1.06), dome = new T.SphereGeometry(r, 20, 10, 0, TAU, 0, Math.PI / 2 + 0.06), p = dome.attributes.position, paint = [], a = n === "lid" ? 1.1 : -2.05, rim = rgb(e.lid || 0x3b2a22);
       for (let i = 0; i < p.count; i++) {                          // coloured like the fur it lies over when shut
         const u = p.getY(i), v = -p.getX(i), x = Math.cos(a) * u - Math.sin(a) * v, y = Math.sin(a) * u + Math.cos(a) * v, z = p.getZ(i) + s * 0.5 * x;
         paint.push(...blend(tint(c.x + x * 0.88, c.y + y, c.z + z, "head", 0.3), rim, smooth(r * 0.22, r * 0.1, u)));
@@ -357,7 +357,7 @@ const POSES = {
   lie: { x: -0.33, y: 0.225, hips: 0.02, back: 0.03, chest: 0.08, neck: 0.05, head: -0.08, ...LYING, wrap: 0.42, drop: 0.16 },
   sleep: { x: -0.2, y: 0.2, back: -0.02, chest: -0.05, neck: -0.75, head: 0.15, curl: 0.72, hand: [0.33, 0], foot: [-0.12, 0], wrap: -0.62, drop: 0.12 },
   happy: { x: -0.36, y: 0.56, hips: 0.04, back: 0.04, chest: 0.05, neck: 0.12, head: 0.12, tail: 1.15, ...UP },
-  eat: { x: -0.36, y: 0.54, hips: -0.06, back: -0.08, chest: -0.1, neck: -1.15, head: 0.2, hand: [0.27, 0.01], foot: [-0.42, 0], tail: 0.5, wrap: 0.1 },
+  eat: { x: -0.33, y: 0.54, hips: -0.06, back: -0.08, chest: -0.1, neck: -0.95, head: 0.0, hand: [0.27, 0.01], foot: [-0.42, 0], tail: 0.5, wrap: 0.1 },
   stretch: { x: -0.36, y: 0.6, hips: -0.36, back: 0.02, chest: 0.12, neck: 0.55, head: 0.25, hand: [0.6, 0], foot: [-0.42, 0], tail: 1.2 },
   leap: { x: -0.36, y: 0.56, hips: 0.08, chest: 0.05, neck: -0.05, head: -0.1, hand: [0.55, 0], foot: [-0.62, 0], tail: 0.4 },
   arch: { x: -0.36, y: 0.63, hips: -0.17, back: 0.02, chest: 0.12, neck: 0.12, head: 0.1, tail: 1.25, ...UP },
@@ -379,7 +379,7 @@ const MOODS = {
   happy: { ear: 0.16, out: 0.12, lid: 0.3, low: 0.35, wide: 0.05, tail: 0.2 }, playful: { ear: -0.12, out: 0, lid: 0, low: 0, wide: 0.75, tail: 0 },
   sleepy: { ear: 0.12, out: 0.24, lid: 0.5, low: 0.1, wide: 0, tail: -0.15 }
 };
-const KEYS_TO = KEYS.map(k => k + "To"), HOLD = { groom: 0.5, yawn: 1.2, scratch: 1, shake: 3, knead: 0.4 };      // HOLD: the moment shown when nothing may move
+const KEYS_TO = KEYS.map(k => k + "To"), HOLD = { beg: 1, stretch: 0.8, groom: 0.5, yawn: 1.2, scratch: 1, shake: 3, knead: 0.4 };      // HOLD: the moment shown when nothing may move
 const TAU = Math.PI * 2, LEGS = ["thigh-", "thigh+", "arm-", "arm+"], LOWER = ["shin-", "shin+", "fore-", "fore+"], ENDS = ["foot-", "foot+", "hand-", "hand+"], LIDS = ["lid-", "lid+"], LOWS = ["low-", "low+"], TAILS = Array.from({ length: TAIL }, (_, i) => "tail" + i);
 const near = (from, to, k) => from + (to - from) * k, hump = (a, b, c, d, v) => smooth(a, b, v) * (1 - smooth(c, d, v));
 
@@ -407,7 +407,7 @@ function swing(o, ux, uy, u, n) {
 }
 
 function awake(m, what) {                                          // everything that is remembered from one frame to the next
-  const P = POSES[what.pose] || POSES.sit, c = { side: what.side || 1, around: what.side || 1, py: m.root.position.y, pose: "", since: 0, base: P, walk: 0, speed: 0, look: 0, lift: 0, lean: 0, tilt: 0, bend: 0, ear: 0, out: 0, lid: 0, low: 0, wide: 0, shut: 0, jaw: 0, tongue: 0, perky: 0, stroke: 0, wag: 0, wagAt: 0, breathAt: what.seed * 3, heat: 0, front: 0.25, back: 0.5, duty: 0.64, dip: 0, arc: 0, dipV: 0,
+  const P = POSES[what.pose] || POSES.sit, c = { side: what.side || 1, around: what.side || 1, py: m.root.position.y, pose: "", since: 0, base: P, walk: 0, speed: 0, look: 0, lift: 0, lean: 0, tilt: 0, bend: 0, ear: 0, out: 0, lid: 0, low: 0, wide: 0, shut: 0, jaw: 0, tongue: 0, perky: 0, stroke: 0, wag: 0, wagAt: 0, breathAt: what.seed * 3, heat: 0, front: 0.25, pair: 0.5, duty: 0.64, dip: 0, arc: 0, dipV: 0,
     px: m.root.position.x, pz: m.root.position.z, yaw: m.root.rotation.y, spin: 0, gazeAt: 0, gazeX: 0, gazeY: 0, eyeX: 0, eyeY: 0, blinkAt: 1 + Math.random() * 4, blink: 9, slow: false, earAt: 2 + Math.random() * 5, earL: 0, earR: 0, turnL: 0, turnR: 0, clock: 0, legs: [] };
   for (const k of KEYS) { c[k + "To"] = P[k]; c[k] = P[k]; }
   for (let i = 0; i < 4; i++) c.legs.push({ x: 0, z: 0, fx: 0, fz: 0, k: 1, quick: 0.2, set: false, free: 0, ax: 0, ay: 0, az: 0, toe: 0, at: V(3), pitch: 0 });
@@ -443,7 +443,7 @@ export function movePet(m, what) {
   c.walk = near(c.walk, going ? 1 : 0, soft);
   // Walk: four beats, each hind paw followed by the front one on its side. Trot: opposite paws together. Run: hind pair, then front pair.
   const run = smooth(2.5, 3.4, v), trot = Math.max(cat ? smooth(1.95, 2.3, v) : smooth(0.95, 1.25, v), run);
-  c.front = near(c.front, mix(0.25, 0.5, trot), soft); c.back = near(c.back, mix(0.5, 0.14, run), soft); c.duty = near(c.duty, clamp(0.74 - 0.13 * v, 0.34, 0.68), soft);
+  c.front = near(c.front, mix(0.25, 0.5, trot), soft); c.pair = near(c.pair, mix(0.5, 0.14, run), soft); c.duty = near(c.duty, clamp(0.74 - 0.13 * v, 0.34, 0.68), soft);
   const step = 0.36 + 0.09 * run, stride = step / c.duty;
   if (going) m.step = (m.step + gone / S / stride) % 1;
   const beat = m.step * TAU, w = c.walk;
@@ -464,7 +464,7 @@ export function movePet(m, what) {
   if (name === "groom") {                                          // licks a front paw, then wipes the ear with it
     const g = (u % 4.6) / 4.6, lick = Math.sin(u * 9.5) * alive; wipe = hump(0.5, 0.58, 0.94, 1, g); const pass = g < 0.52 ? 0 : (g - 0.52) / 0.44 * 2 % 1;
     dab = wipe * hump(0, 0.35, 0.36, 1, pass) ; const on = smooth(0.1, 0.45, u); if (side > 0) up3 = on; else up2 = on;
-    jaw = (1 - wipe) * (0.09 + lick * 0.05) * on; tongue = (1 - wipe) * (0.6 + lick * 0.4) * on; lift = (1 - wipe) * lick * 0.07 - wipe * 0.05; look = side * (mix(-0.12, -0.3, wipe) - 0.05 * dab); tilt = -side * (0.12 + 0.3 * wipe); lid = mix(0.5, 1, wipe); low = 0.3; ear = 0.05;
+    jaw = (1 - wipe) * (0.09 + lick * 0.05) * on; tongue = (1 - wipe) * (0.6 + lick * 0.4) * on; lift = (1 - wipe) * lick * 0.07 - wipe * 0.05; look = side * (mix(-0.12, -0.3, wipe) - 0.05 * dab); tilt = -side * (0.12 + 0.3 * wipe); lid = 0.3; low = 0.3; shut = Math.max(shut, on * hump(0.03, 0.08, 0.97, 1, g)); ear = 0.05;
   } else if (name === "yawn") {                                    // one long yawn, and another only after a good while
     const g = u % 9, open = hump(0.25, 1.05, 1.5, 2.15, g); jaw = open * (cat ? 0.78 : 0.62); tongue = open * 0.28; shut = Math.max(shut, hump(0.3, 0.75, 1.9, 2.4, g)); lift = open * 0.34 + hump(0, 0.2, 0.3, 0.6, g) * -0.08; look = 0; ear = 0.35 * open; out = 0.35 * open; nod = -0.05 * open; tilt = 0.1 * side * open; lid = 0.4; noTail = open;
   } else if (name === "scratch") {                                 // a hind leg to the ear, in bursts
@@ -475,23 +475,23 @@ export function movePet(m, what) {
   } else if (name === "beg") {                                     // up on its haunches, paws tucked, now and then a little pat
     up2 = up3 = smooth(0, 0.3, u); sideways = Math.sin(t * 1.7) * 0.03 * alive; paddle = hump(0.3, 0.45, 0.8, 0.95, t * 0.42 % 1) * Math.sin(t * 13) * alive; ear = Math.min(ear, -0.1); lift = Math.max(lift, 0.12);
   } else if (name === "knead") {                                   // front paws press in turn
-    ear = 0.12; out = 0.1; lid = 0.62; low = 0.35; const g = u * 4.2; lift = -0.12 + Math.sin(g * 2) * 0.02 * alive; wring = Math.sin(g) * 0.05 * alive; bob = Math.sin(g * 2) * 0.006 * alive;
+    ear = 0.12; out = 0.1; lid = 0.3; low = 0.35; shut = Math.max(shut, smooth(0.4, 1, u) * (1 - hump(0.86, 0.9, 0.96, 1, u * 0.17 % 1))); const g = u * 4.2; lift = -0.12 + Math.sin(g * 2) * 0.02 * alive; wring = Math.sin(g) * 0.05 * alive; bob = Math.sin(g * 2) * 0.006 * alive;
   } else if (name === "reach") { up2 = up3 = 1; paddle = Math.sin(t * 9) * alive; }
   else if (name === "leap") { up0 = up1 = up2 = up3 = 1; ear = 0.12; }
   else if (name === "roll") { up0 = up1 = up2 = up3 = 1; paddle = Math.sin(t * 2.4) * alive; low = 0.35; lid = Math.max(lid, 0.35); }
-  else if (name === "eat") { nod = Math.sin(t * 12) * 0.05 * alive; jaw = (cat ? 0.12 : 0.18) * (0.5 + 0.5 * Math.sin(t * 12 + 1)); lid = Math.max(lid, 0.35); look = 0; lift = 0; tilt = Math.sin(t * 2.1) * 0.07 * alive; if (what.lapping) { tongue = 0.5 + 0.5 * Math.sin(t * 16); jaw = 0.16; } else tongue = 0; }
+  else if (name === "eat") { nod = Math.sin(t * 12) * 0.04 * alive + d.muzzle.long * 1.1; jaw = (cat ? 0.12 : 0.18) * (0.5 + 0.5 * Math.sin(t * 12 + 1)); lid = Math.max(lid, 0.35); look = 0; lift = 0; tilt = Math.sin(t * 2.1) * 0.07 * alive; if (what.lapping) { tongue = 0.5 + 0.5 * Math.sin(t * 16); jaw = 0.16; } else tongue = 0; }
   else if (name === "sleep") { look = lift = tilt = 0; shut = 1; ear = 0.1; out = 0.15; jaw = tongue = 0; }
   else if (name === "stalk") { const ready = what.mood === "playful" ? 1 : 0.4; sideways = Math.sin(t * 15) * 0.012 * alive * ready * (going ? 0 : 1) * hump(0.2, 0.4, 0.8, 1, t * 0.45 % 1); }
   if (name === "stretch") { shut = hump(0.2, 0.5, 1.2, 1.6, u); jaw = cat ? 0 : 0.35 * shut; ear = 0.3 * shut; look = lift = 0; }
   if (what.touch && name !== "sleep" && name !== "roll") {         // pushes up into the hand, slowly, eyes closing
     const s = Math.sin(t * 2.6) * alive; shut = Math.max(shut, smooth(0.15, 0.5, c.stroke = near(c.stroke, 1, soft)) * 0.96); jaw = 0; tongue = 0;
-    if (what.touch === "chin") { lift = 0.62 + s * 0.05; tilt = look * 0.35; ear = 0.22; out = 0.1; nod = 0.12; }
-    else if (what.touch === "head") { lift = 0.3 + s * 0.09; tilt = clamp(look, -0.7, 0.7) * -0.5; ear = 0.34; out = 0.42; nod = 0.1; }
+    if (what.touch === "chin") { lift = 0.46 + s * 0.05; tilt = look * 0.35; ear = 0.22; out = 0.1; nod = 0.12; }
+    else if (what.touch === "head") { lift = 0.2 + s * 0.09; tilt = clamp(look, -0.7, 0.7) * -0.5; ear = 0.34; out = 0.42; nod = 0.1; }
     else { lift = 0.1 + s * 0.04; ear = 0.18; out = 0.12; look *= 0.4; if (name === "stand" || name === "arch") { rear = s * 0.03; bob += 0.012 * s; } else shut = Math.max(shut, 0.7); }
   } else c.stroke = 0;
 
   // Blinks: cats close their eyes slowly now and then, dogs blink quickly.
-  c.blink += dt; if (!calm && c.clock > c.blinkAt) { c.blink = 0; c.slow = cat && what.mood !== "playful" && Math.random() < 0.45; c.blinkAt = c.clock + (Math.random() < 0.15 && !c.slow ? 0.35 : 2 + Math.random() * 5.5); }
+  c.blink += dt; if (!calm && c.clock > c.blinkAt) { c.blink = 0; c.slow = cat && !going && what.mood !== "playful" && Math.random() < 0.45; c.blinkAt = c.clock + (Math.random() < 0.15 && !c.slow ? 0.35 : 2 + Math.random() * 5.5); }
   if (!calm) shut = Math.max(shut, c.slow ? hump(0, 0.35, 0.75, 1.35, c.blink) : hump(0, 0.06, 0.09, 0.17, c.blink));
   if (!calm && c.clock > c.earAt) { c.earAt = c.clock + 1.5 + Math.random() * 6; const n = Math.random(); if (n < 0.6) c.turnL = Math.random() < 0.5 ? 0 : (Math.random() - 0.3) * 0.7; if (n > 0.4) c.turnR = Math.random() < 0.5 ? 0 : (Math.random() - 0.3) * 0.7; }
   c.shut = near(c.shut, shut, calm ? 1 : c.blink < 0.2 && !c.slow ? 0.8 : 0.3); c.lid = near(c.lid, lid, soft); c.low = near(c.low, low, soft); c.ear = near(c.ear, ear, quick); c.out = near(c.out, out, name === "shake" ? 0.8 : quick); c.jaw = near(c.jaw, jaw, quick); c.tongue = near(c.tongue, tongue, quick);
@@ -507,7 +507,7 @@ export function movePet(m, what) {
   c.arc = near(c.arc, name === "leap" && !jumped ? clamp((m.root.position.y - c.py) / dt * 0.16, -0.5, 0.6) : 0, quick); c.py = m.root.position.y;
   if (what.land && !calm) c.dipV = -1.7; if (calm) c.dip = c.dipV = 0;
   for (let n = 0; n < 2; n++) { c.dipV += (-c.dip * 190 - c.dipV * 15) * dt / 2; c.dip += c.dipV * dt / 2; }
-  const wind = what.crouch || 0, sink = c.dip - wind * 0.17, up = Math.sin(beat * 2 + 0.6);
+  const wind = what.crouch || 0, sink = c.dip - wind * 0.13, up = Math.sin(beat * 2 + 0.6);
   // Two small rises a stride walking, bigger ones trotting; at a run the back opens and closes instead.
   bob += w * (up * mix(0.007, 0.018, trot) * (1 - run) + run * Math.sin(beat - 0.6) * 0.03 - 0.012);
   const pitch = w * (Math.sin(beat * 2 + 1.4) * 0.014 * (1 - run) + run * Math.sin(beat + 0.7) * 0.13) + c.arc - wind * 0.06, flex = w * run * Math.sin(beat + 2.4) * 0.2, sway = w * Math.sin(beat - 0.5) * mix(0.085, 0.03, trot), hipRoll = w * Math.cos(beat - 0.2) * mix(0.06, 0.02, trot);
@@ -541,7 +541,7 @@ export function movePet(m, what) {
     const free = i === 0 ? up0 : i === 1 ? up1 : i === 2 ? up2 : up3, off = Math.hypot(L.x - homeX, L.z - homeZ); let high = 0, bent = 0;
     if (!L.set || jumped || off > 1.3 || L.free > 0.6) { L.x = homeX; L.z = homeZ; L.k = 1; L.set = true; }
     if (going) {
-      const ph = (m.step + (i === 0 ? 0 : i === 1 ? c.back : i === 2 ? c.front : c.front + c.back)) % 1, D = c.duty;
+      const ph = (m.step + (i === 0 ? 0 : i === 1 ? c.pair : i === 2 ? c.front : c.front + c.pair)) % 1, D = c.duty;
       if (ph >= D) {
         const q = clamp((ph - D) / (1 - D), 0, 1); if (L.k >= 1) { L.fx = L.x; L.fz = L.z; } L.k = Math.min(q, 0.999);
         const ahead = S * (step * 0.5 + (1 - q) * (1 - D) * stride), e = smooth(0, 1, q) * 0.7 + q * 0.3;
