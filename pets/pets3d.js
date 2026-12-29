@@ -258,18 +258,22 @@ const POSES = {
   happy: { x: -0.36, y: 0.56, hips: 0.04, back: 0.04, chest: 0.05, neck: 0.12, head: 0.12, curl: 0, hand: [0.29, 0.085], foot: [-0.42, 0.085], tail: 1.15, wrap: 0 },
   eat: { x: -0.36, y: 0.54, hips: -0.06, back: -0.08, chest: -0.1, neck: -1.15, head: 0.2, curl: 0, hand: [0.27, 0.085], foot: [-0.42, 0.085], tail: 0.5, wrap: 0.1 },
   stretch: { x: -0.36, y: 0.6, hips: -0.36, back: 0.02, chest: 0.12, neck: 0.55, head: 0.25, curl: 0, hand: [0.6, 0.06], foot: [-0.42, 0.085], tail: 1.2, wrap: 0 },
-  leap: { x: -0.36, y: 0.56, hips: 0.3, back: 0, chest: 0.05, neck: -0.05, head: -0.1, curl: 0, hand: [0.55, 0.3], foot: [-0.62, 0.2], tail: 0.4, wrap: 0 }
+  leap: { x: -0.36, y: 0.56, hips: 0.3, back: 0, chest: 0.05, neck: -0.05, head: -0.1, curl: 0, hand: [0.55, 0.3], foot: [-0.62, 0.2], tail: 0.4, wrap: 0 },
+  arch: { x: -0.36, y: 0.63, hips: -0.17, back: 0.02, chest: 0.12, neck: 0.12, head: 0.1, curl: 0, hand: [0.29, 0.085], foot: [-0.42, 0.085], tail: 1.25, wrap: 0 },
+  roll: { x: -0.33, y: 0.23, hips: 0, back: 0.05, chest: 0.02, neck: -0.12, head: -0.1, curl: 0.12, hand: [0.36, 0.05], foot: [-0.12, 0.02], tail: 0, wrap: 0.3, drop: 0.1, roll: 1 },
+  stalk: { x: -0.36, y: 0.43, hips: -0.13, back: 0, chest: 0.04, neck: -0.12, head: 0.12, curl: 0, hand: [0.38, 0.075], foot: [-0.34, 0.08], tail: 0.35, wrap: 0.1 },
+  reach: { x: -0.2, y: 0.27, hips: 0.98, back: 0.12, chest: 0.04, neck: -0.5, head: -0.35, curl: 0, hand: [0.46, 0.92], foot: [0.02, 0.08], tail: 0, wrap: 0.5, drop: -0.85 }
 };
 const turned = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
 
 /* what: { pose, dt, time (s), moved (distance walked since last frame), look (sideways) and lift (up) for the head,
-   wag (0-1), blink, side (1 or -1: which way to curl up), calm (no idle movement), seed } */
+   wag (0-1), blink, side (1 or -1: which way to curl up), calm (no idle movement), seed, lean (how far to tip toward the hand stroking it, either way) } */
 export function movePet(m, what) {
   const P = POSES[what.pose] || POSES.stand, d = m.def, t = what.time + what.seed * 10, k = m.now && !what.calm ? 1 - Math.exp(-what.dt * (what.pose === "leap" ? 14 : 7)) : 1;
   if (!m.now) m.now = { hand: [0, 0], foot: [0, 0], look: 0, lift: 0, walk: 0, shut: 0 };
   const c = m.now, ease = (key, v, q = k) => { c[key] = c[key] === undefined ? v : c[key] + (v - c[key]) * q; };
   for (const key of ["x", "y", "hips", "back", "chest", "neck", "head", "curl", "tail", "wrap"]) ease(key, P[key]);
-  ease("drop", P.drop || 0); ease("look", what.look, k * 0.8); ease("lift", what.lift, k * 0.8); ease("walk", what.moved > 0 ? 1 : 0);
+  ease("drop", P.drop || 0); ease("roll", P.roll || 0, k * 0.7); ease("lean", what.lean || 0); ease("look", what.look, k * 0.8); ease("lift", what.lift, k * 0.8); ease("walk", what.moved > 0 ? 1 : 0);
   for (const key of ["hand", "foot"]) for (const i of [0, 1]) c[key][i] += (P[key][i] - c[key][i]) * k;
   ease("shut", what.blink ? 1 : 0, what.calm ? 1 : 0.6);
   const side = what.side || 1, curl = c.curl * side;
@@ -279,7 +283,10 @@ export function movePet(m, what) {
   const b = m.bone, r = m.rest, bob = c.walk * Math.sin(m.step * Math.PI * 4) * 0.012;
   b.pelvis.position.set(c.x, c.y + bob, 0);
   const hips = c.hips + c.walk * Math.sin(m.step * Math.PI * 4 + 1) * 0.02, back = c.back + breath * 0.008, chest = c.chest;
-  const sway = c.walk * Math.sin(m.step * Math.PI * 2) * 0.06;
+  // Rolling over turns the whole body about its middle, belly toward us.
+  const over = -2.45 * c.roll * side + c.lean + (what.pose === "roll" ? Math.sin(t * 2.2) * 0.09 * alive : 0), mid = 0.25 * d.size * c.roll;
+  m.body.rotation.x = over; m.body.position.set(0, mid * (1 - Math.cos(over)), -mid * Math.sin(over));
+  const sway = c.walk * Math.sin(m.step * Math.PI * 2) * 0.06 + (what.pose === "stalk" ? Math.sin(t * 15) * 0.055 * alive : 0);
   b.pelvis.rotation.set(0, sway - curl * 0.5, hips); b.spine.rotation.set(0, -sway + curl, back); b.chest.rotation.set(0, -sway + curl, chest);
   b.spine.scale.set(1, 1 + breath * 0.012, 1 + breath * 0.016); b.chest.scale.set(1, 1 / (1 + breath * 0.012), 1 / (1 + breath * 0.016));
   b.neck.rotation.set(0, sway * 0.5 + curl * 0.9 + c.look * 0.45, c.neck + c.lift * 0.4); b.head.rotation.set(0, curl * 0.3 + c.look * 0.55, c.head + c.lift * 0.6 - bob * 2);
@@ -290,7 +297,7 @@ export function movePet(m, what) {
   for (const [upper, lower, end, mark, bend, late] of [["arm", "fore", "hand", c.hand, -1, 0.25], ["thigh", "shin", "foot", c.foot, 1, 0]]) for (const [s, half] of [["-", 0], ["+", 0.5]]) {
     const [jx, jy, tilt, parent] = joint[upper], o = turned(r[upper + s].x - r[parent].x, r[upper + s].y - r[parent].y, tilt), hx = jx + o[0], hy = jy + o[1];
     const ph = (m.step + half + late) % 1, down = ph < 0.6, sw = down ? 0.5 - ph / 0.6 : -0.5 + smooth(0, 1, (ph - 0.6) / 0.4);
-    const air = down ? 0 : Math.sin((ph - 0.6) / 0.4 * Math.PI), tx = mark[0] + c.walk * sw * 0.34, ty = mark[1] + c.walk * air * 0.09;
+    const air = down ? 0 : Math.sin((ph - 0.6) / 0.4 * Math.PI), tx = mark[0] + c.walk * sw * 0.34, ty = mark[1] + c.walk * air * 0.09 + (what.pose === "reach" && mark === c.hand ? Math.sin(t * 9 + half * 6) * 0.1 * alive : 0);
     const ux = r[lower + s].x - r[upper + s].x, uy = r[lower + s].y - r[upper + s].y, lx = r[end + s].x - r[lower + s].x, ly = r[end + s].y - r[lower + s].y;
     const A = Math.hypot(ux, uy), B = Math.hypot(lx, ly), far = Math.hypot(tx - hx, ty - hy), grow = clamp(far / (A + B) / 0.995, 1, 1.35), a = A * grow, q = B * grow, D = clamp(far, Math.abs(a - q) + 0.02, (a + q) * 0.998);
     const aim = Math.atan2(ty - hy, tx - hx), open = Math.acos(clamp((a * a + D * D - q * q) / (2 * a * D), -1, 1)), ua = aim + bend * open;

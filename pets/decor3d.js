@@ -7,7 +7,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 const some = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;      // the same "random" numbers every visit
 
 export function decorate(T, k) {
-  const { add, mat, still, HALF, BACK, FRONT, TALL, WIN, PLANT, BED, FOOD, lampAt } = k;
+  const { add, mat, still, HALF, BACK, FRONT, TALL, WIN, PLANT, BED, FOOD, WATER, lampAt } = k;
   const V = (x, y, z = 0) => new T.Vector3(x, y, z);
 
   /* ---------- helpers ---------- */
@@ -169,7 +169,7 @@ export function decorate(T, k) {
       const s = add(new T.CylinderGeometry(h / 2, h / 2, w, 12, 1, false, -Math.PI / 2, Math.PI), tones[m], 0, h / 2, 0.215, b); s.rotation.z = Math.PI / 2; s.scale.z = 0.4; for (const q of [-0.36, 0.36]) { const r = add(new T.CylinderGeometry(h / 2 + 0.003, h / 2 + 0.003, 0.014, 12, 1, true, -Math.PI / 2, Math.PI), gold, w * q, h / 2, 0.216, b, false); r.rotation.z = Math.PI / 2; r.scale.z = 0.43; }
       return y + h + 0.002;
     }, 0.225);
-    // rope basket with a ball and some yarn in it
+    // rope basket of yarn
     const rope = [mat(0xd8b783), mat(0xcaa56c)], bx = 0.99;
     for (let i = 0; i < 9; i++) { const t = i / 8, r = ring(0.17 + Math.sin(t * 2.4) * 0.055, 0.025, i === 6 || i === 7 ? teal : rope[i % 2], bx, 0.245 + i * 0.043, 0.02, g); r.rotation.x = Math.PI / 2; }
     add(new T.CylinderGeometry(0.19, 0.16, 0.3, 20), dark, bx, 0.4, 0.02, g); add(new T.SphereGeometry(0.1, 18, 14), coral, bx - 0.07, 0.62, 0.05, g);
@@ -237,9 +237,9 @@ export function decorate(T, k) {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), a = Math.atan2(y, x), r = Math.hypot(x, y) - 0.93, puff = 1 + 0.05 * Math.abs(Math.sin(a * 7)) - 0.03; p.setXYZ(i, Math.cos(a) * (0.93 + r * puff), Math.sin(a) * (0.93 + r * puff), p.getZ(i) * puff * 1.05); }
     rim.computeVertexNormals(); const m = add(rim, mat(0xc4503a, { map: knit, roughness: 1 }), 0, 0.16, 0, g); m.rotation.x = -Math.PI / 2; m.scale.set(1, 0.64, 1);
     const pad = add(new T.SphereGeometry(0.86, 40, 14), mat(0xf4e6c8, { roughness: 1 }), 0, 0.05, 0, g, false); pad.scale.set(1, 0.13, 0.64);
-    for (const [body, inside, x, water] of [[0x2f7f7b, 0x7cc4d4, -3.25, true], [0xc2492f, 0xe9d3ad, FOOD[0], false]]) {
+    for (const [body, inside, x, water] of [[0x2f7f7b, 0x3f9794, WATER[0], true], [0xc2492f, 0xe9d3ad, FOOD[0], false]]) {
       const c = mat(body, glaze); turned([[0, 0.002], [0.27, 0.002], [0.295, 0.02], [0.275, 0.1], [0.25, 0.18], [0.235, 0.2], [0.215, 0.19], [0.19, 0.12], [0, 0.1]], c, x, 0, FOOD[1], still, true, 40);
-      const s = ring(0.277, 0.009, cream, x, 0.1, FOOD[1], still, false); s.rotation.x = Math.PI / 2; add(new T.CylinderGeometry(0.212, 0.2, 0.01, 32), mat(inside, { roughness: water ? 0.06 : 0.6 }), x, water ? 0.172 : 0.15, FOOD[1], still, false);
+      const s = ring(0.277, 0.009, cream, x, 0.1, FOOD[1], still, false); s.rotation.x = Math.PI / 2; add(new T.CylinderGeometry(water ? 0.195 : 0.212, water ? 0.18 : 0.2, 0.01, 32), mat(inside, { roughness: 0.6 }), x, water ? 0.118 : 0.15, FOOD[1], still, false);
     }
   }
 
