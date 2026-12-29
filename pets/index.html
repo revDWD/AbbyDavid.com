@@ -90,6 +90,7 @@
               <div class="fx" id="fx"></div>
             </div>
             <button type="button" class="whole" id="whole" hidden>Whole room</button>
+            <p class="hint" id="hint"></p>
           </section>
 
           <section class="panel" aria-label="Choose a pet">
@@ -107,7 +108,16 @@
                 <button type="button" data-act="ball">Ball</button>
                 <button type="button" data-act="wand">Feather</button>
               </div>
-              <p class="how">Reach into the room: scoop food into the bowl, throw the ball, wave the feather, or stroke a pet. The buttons do the same.</p>
+              <div class="more" id="more" role="group" aria-label="Other ways">
+                <button type="button" data-act="head" data-for="pet">Head</button>
+                <button type="button" data-act="chin" data-for="pet">Chin</button>
+                <button type="button" data-act="back" data-for="pet">Back</button>
+                <button type="button" data-act="treat" data-for="pet food">Treat by hand</button>
+                <button type="button" data-act="soft" data-for="ball">Gentle roll</button>
+                <button type="button" data-act="far" data-for="ball">Long throw</button>
+                <button type="button" data-act="low" data-for="wand">Keep it low</button>
+                <button type="button" data-act="high" data-for="wand">Hold it high</button>
+              </div>
               <p class="say" id="say" role="status" aria-live="polite"></p>
               <p class="ambient" id="note"></p>
               <img class="photo" id="photo" hidden alt="" width="160" height="160">

@@ -251,6 +251,10 @@
 .room:not(.is-3d) .whole { display: none; }
 @media (hover: hover) { .whole:hover { background: #cfe5df; } }
 
+/* what can be done next: one line at the foot of the room */
+.hint { position: absolute; left: 50%; bottom: 0.6rem; z-index: 1; width: max-content; max-width: calc(100% - 1.2rem); margin: 0; padding: 0.25rem 0.7rem; translate: -50% 0; font: 400 0.92rem/1.35 var(--sans); text-align: center; text-wrap: balance; color: #2a2622; background: rgba(255, 252, 245, 0.93); border-radius: 2px; pointer-events: none; transition: opacity 0.35s; }
+.hint.off { opacity: 0; }
+
 /* ---- controls ---- */
 .chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
 @media (max-width: 24rem) { .chips button { font-size: 0.82rem; } }
@@ -280,7 +284,10 @@
 }
 .actions button:active { background: #cfe5df; border-color: var(--accent); }
 @media (hover: hover) { .actions button:hover { border-color: var(--accent); } }
-.how { margin: 0; font-size: 0.95rem; line-height: 1.45; color: var(--muted); }
+/* other ways to do the same thing: quieter than the five, but as easy to press */
+.more { display: flex; flex-wrap: wrap; gap: 0 1.1rem; min-height: 2.75rem; margin: -0.4rem 0; }
+.more button { min-height: 2.75rem; padding: 0; font: 400 0.95rem var(--sans); color: var(--ink); background: none; border: 0; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.3em; cursor: pointer; touch-action: manipulation; }
+@media (hover: hover) { .more button:hover { text-decoration-thickness: 2px; } }
 .say { margin: 0; min-height: 2.8em; font-size: 1rem; }
 .ambient { margin: 0; min-height: 2.6em; color: var(--muted); font: italic 1.05rem/1.4 var(--serif); }
 .photo { display: block; width: 100%; max-width: 13rem; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--edge); }
@@ -297,7 +304,7 @@
   .photo { grid-column: 1; grid-row: 1 / span 3; }
   .who, .say, .ambient { grid-column: 2; }
   .actions { grid-column: 3; grid-row: 1; }
-  .how { grid-column: 3; grid-row: 2 / span 2; }
+  .more { grid-column: 3; grid-row: 2; }
 }
 
 /* upright tablets have the height to keep the caption right under the room */
@@ -306,7 +313,7 @@
 /* narrow screens: the photo sits beside what the pet is up to */
 @media (max-width: 45.99rem) {
   .selected { column-gap: 1rem; grid-template-columns: 9rem 1fr; grid-template-rows: auto auto auto auto 1fr; }
-  .who, .actions, .how { grid-column: 1 / -1; }
+  .who, .actions, .more { grid-column: 1 / -1; }
   .photo { grid-column: 1; grid-row: 4 / span 2; margin-top: 0.4rem; }
   .say, .ambient { grid-column: 2; }
   .say { margin-top: 0.4rem; }
