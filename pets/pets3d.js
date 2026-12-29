@@ -342,7 +342,7 @@ export function buildPet(T, id, step = 0.026) {
     hold.position.copy(at["lid" + (s < 0 ? "-" : "+")]).sub(rest.head); hold.rotation.set(0, -s * 0.5, 0.05); bone.head.add(hold); hold.add(eye, dot);
     dot.position.set(e.r * 0.86, e.r * 0.42, e.r * 0.3); eyes.push({ hold, eye, dot, lid: s < 0 ? "lid-" : "lid+" });
   }
-  return { id, def: d, root, body, mesh, bone, rest, eyes, pupil, now: null, step: 0 };
+  return { id, def: d, root, body, mesh, bone, rest, eyes, pupil, mouth: new T.Vector3(tip + m.to + 0.07, low - 0.05, 0).sub(rest.head), now: null, step: 0 };
 }
 
 /* ---------- moving ----------
@@ -416,7 +416,7 @@ function awake(m, what) {                                          // everything
 
 /* what: { pose, dt, time (s), look (sideways) and lift (up) for the head, or free: true to look around as it likes, mood (see MOODS),
    wag (0-1), shut (eyes closed), touch ("head", "chin", "back" or "" where a hand is stroking), side (1 or -1: which way to curl up, and which
-   paw to use), calm (no movement at all), seed, lean (how far to tip toward the hand, either way), turn (how far it still has to turn), dark (0-1),
+   paw to use), calm (no movement at all), seed, lean (how far to tip toward the hand, either way), turn (how far it still has to turn), dark (0-1), carry (the ball is in its mouth), lapping (drinking),
    crouch (0-1, before a jump), land (true on the frame it lands) }. The root must already be in its new place: the paws stay where they stood
    and step after it, so they never slide. */
 export function movePet(m, what) {
@@ -490,6 +490,7 @@ export function movePet(m, what) {
     else { lift = 0.1 + s * 0.04; ear = 0.18; out = 0.12; look *= 0.4; if (name === "stand" || name === "arch") { rear = s * 0.03; bob += 0.012 * s; } else shut = Math.max(shut, 0.7); }
   } else c.stroke = 0;
 
+  if (what.carry) { jaw = cat ? 0.42 : 0.5; tongue = 0; lift = Math.max(lift, 0.08); }
   // Blinks: cats close their eyes slowly now and then, dogs blink quickly.
   c.blink += dt; if (!calm && c.clock > c.blinkAt) { c.blink = 0; c.slow = cat && !going && what.mood !== "playful" && Math.random() < 0.45; c.blinkAt = c.clock + (Math.random() < 0.15 && !c.slow ? 0.35 : 2 + Math.random() * 5.5); }
   if (!calm) shut = Math.max(shut, c.slow ? hump(0, 0.35, 0.75, 1.35, c.blink) : hump(0, 0.06, 0.09, 0.17, c.blink));

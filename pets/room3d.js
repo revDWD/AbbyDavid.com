@@ -242,7 +242,7 @@ export async function start(api) {
     api.portrait(p.def.id, portrait(m));
     const shadow = new T.Mesh(disc, under), z = glyph(T, "z", "#2f7f7b"), perk = glyph(T, "!", "#c2492f");
     scene.add(m.root, shadow, z, perk);
-    const actor = { p, m, shadow, z, perk, hopAt: -1, seed: Math.random() * 7, at: new T.Vector3(), from: new T.Vector3(), eye: [0, 0, 0], aside: { x: 0, z: 0 }, face: null, perch: "", leapAt: 0, spin: 0, pounced: false, leapUp: false, landed: false, slept: false, stretchTo: 0, side: 1, touch: [], what: { seed: 0 } };
+    const actor = { p, m, shadow, z, perk, hopAt: -1, seed: Math.random() * 7, at: new T.Vector3(), from: new T.Vector3(), eye: [0, 0, 0], aside: { x: 0, z: 0 }, face: null, perch: "", leap: 0, spin: 0, pounced: false, leapUp: false, landed: false, slept: false, stretchTo: 0, side: 1, touch: [], what: { seed: 0 } };
     actor.what.seed = actor.seed;
     // Unseen balls round the body and head, a little generous so small pets are easy to tap.
     for (const [r, x, y, long] of [[0.42, -0.05, 0.42, 1.6], [0.36, 0.6, 1, 1]]) { const t = new T.Mesh(new T.SphereGeometry(r, 10, 8), hidden); t.scale.x = long; t.position.set(x, y, 0); t.visible = false; t.userData.actor = actor; m.body.add(t); actor.touch.push(t); }
@@ -285,12 +285,12 @@ export async function start(api) {
       const toX = (p.fx - 0.5) * SIZE.wide, toZ = SIZE.back + p.ft * SIZE.deep, fromX = walk ? (walk.fx - 0.5) * SIZE.wide : toX, fromZ = walk ? SIZE.back + walk.ft * SIZE.deep : toZ;
       let x = up ? up.x : mix(fromX, toX, along), z = up ? up.z : mix(fromZ, toZ, along);
       const nest = up ? 9 : ((x - BED[0]) / 0.85) ** 2 + ((z - BED[1]) / 0.55) ** 2, floor = up ? up.y : 0.13 * smooth(1.3, 0.7, nest);
-      if ((p.perch || "") !== a.perch) { a.perch = p.perch || ""; a.leapAt = calm || a.face === null ? 0 : now; a.leapUp = !!up; a.from.copy(a.at); }
+      if ((p.perch || "") !== a.perch) { a.perch = p.perch || ""; a.leap = calm || a.face === null ? 0 : now; a.leapUp = !!up; a.from.copy(a.at); }
       let face = up ? up.face : p.dir > 0 ? -0.5 - a.seed * 0.05 : -2.64 + a.seed * 0.05, what = p.pose === "walk" ? "stand" : p.pose === "pounce" ? "leap" : p.pose, crouch = 0, land = false, busyLegs = false;
       // Pets walking past each other go round instead of through.
       let sx = 0, sz = 0;
       if (!up && !p.asleep && nest > 1.2 && !on.contains("munch")) for (let k = 0; k < actors.length; k++) {
-        const o = actors[k]; if (o === a || o.perch || o.leapAt || o.face === null) continue;
+        const o = actors[k]; if (o === a || o.perch || o.leap || o.face === null) continue;
         const dx = x + a.aside.x - o.at.x, dz = z + a.aside.z - o.at.z, near = 1 - Math.hypot(dx / 1.35, dz / 0.8);
         if (near <= 0) continue;
         const share = p.moving && !o.p.moving ? 1 : o.p.moving && !p.moving ? 0.1 : 0.6, l = Math.hypot(dx, dz) || 1;
@@ -302,12 +302,12 @@ export async function start(api) {
       const soon = calm ? 1 : 1 - Math.exp(-dt * 3); a.aside.x += (sx - a.aside.x) * soon; a.aside.z += (sz - a.aside.z) * soon;
       if (!up) { x = clamp(x + a.aside.x, -SIZE.wide / 2, SIZE.wide / 2); z = clamp(z + a.aside.z, SIZE.back + 0.15, SIZE.back + SIZE.deep - 0.1); }
       a.at.set(x, floor, z);
-      if (a.leapAt) {                                              // jumping up or down: gather itself, spring, land and settle
-        const wind = a.leapUp ? 260 : 170, k = clamp((now - a.leapAt - wind) / (a.leapUp ? 560 : 500), 0, 1), f = a.from, rise = a.leapUp ? smooth(0, 0.78, k) : smooth(0.25, 1, k), go = a.leapUp ? smooth(0.12, 1, k) : smooth(0, 0.8, k);
+      if (a.leap) {                                              // jumping up or down: gather itself, spring, land and settle
+        const wind = a.leapUp ? 260 : 170, k = clamp((now - a.leap - wind) / (a.leapUp ? 560 : 500), 0, 1), f = a.from, rise = a.leapUp ? smooth(0, 0.78, k) : smooth(0.25, 1, k), go = a.leapUp ? smooth(0.12, 1, k) : smooth(0, 0.8, k);
         a.at.set(mix(f.x, x, go), mix(f.y, floor, rise) + Math.sin(k * Math.PI) * 0.28, mix(f.z, z, go)); busyLegs = true;
         if (k < 0.85) face = Math.atan2(f.z - z, x - f.x);
-        if (k === 0) { what = "stalk"; crouch = smooth(0, wind, now - a.leapAt); } else if (k < 0.92) what = "leap";
-        if (k >= 1) { a.leapAt = 0; land = true; }
+        if (k === 0) { what = "stalk"; crouch = smooth(0, wind, now - a.leap); } else if (k < 0.92) what = "leap";
+        if (k >= 1) { a.leap = 0; land = true; }
       } else if (walk) {
         if (Math.hypot(toX - fromX, toZ - fromZ) > 0.1) face = Math.atan2(fromZ - toZ, toX - fromX);
         // Going round something, or slowing beside it: point where it is really heading.
@@ -329,11 +329,11 @@ export async function start(api) {
       if (now < a.stretchTo && !p.moving && !p.busy && !up) what = "stretch";
       // Turning: only so fast, so the paws can step round. The head is told how far there is still to go, and leads.
       const left = a.face === null || calm ? 0 : wrap(face - a.face);
-      if (a.face === null || calm) a.face = face; else { const go = clamp(left * (1 - Math.exp(-dt * (a.leapAt ? 14 : 9))), -7 * dt, 7 * dt); a.spin += (go - a.spin) * (1 - Math.exp(-dt * 16)); a.face = wrap(a.face + (Math.abs(a.spin) > Math.abs(left) ? left : a.spin)); }
+      if (a.face === null || calm) a.face = face; else { const go = clamp(left * (1 - Math.exp(-dt * (a.leap ? 14 : 9))), -7 * dt, 7 * dt); a.spin += (go - a.spin) * (1 - Math.exp(-dt * 16)); a.face = wrap(a.face + (Math.abs(a.spin) > Math.abs(left) ? left : a.spin)); }
 
       // Looking around: at the hand, then at what it holds, the ball, the pointer, otherwise wherever it likes.
       let look = 0, lift = 0, target = null, seen = false; const chasing = p.hunt || (toy.shown && p.busy && !p.meal && !p.stroked), noticed = now - cursor.time < 4000;
-      if (p.hand) target = p.hand; else if (holding && !(tool.kind === "ball" && what === "lie")) target = holding; else if (toy.shown && what !== "lie") target = ball.position; else if (!moving && noticed) target = cursor.at;
+      if (p.hand) target = p.hand; else if (holding && !(tool.kind === "ball" && what === "lie")) target = holding; else if (toy.shown && toy.carry !== p && what !== "lie") target = ball.position; else if (!moving && noticed) target = cursor.at;
       m.bone.head.getWorldPosition(eyeAt);
       if (target && !calm) {
         const dx = target.x - eyeAt.x, dy = target.y - eyeAt.y, dz = target.z - eyeAt.z, aside = wrap(Math.atan2(-dz, dx) - a.face);
@@ -347,15 +347,15 @@ export async function start(api) {
       const hop = !calm && a.hopAt >= 0 ? Math.abs(Math.sin((now - a.hopAt) / 1000 * Math.PI * 2)) * 0.26 : 0;
       m.root.position.copy(a.at); m.root.position.y += hop; m.root.rotation.y = a.face;
       const w = a.what; w.pose = what; w.dt = dt; w.time = time; w.look = look; w.lift = lift; w.lean = lean; w.side = a.side; w.calm = calm; w.turn = left; w.crouch = crouch; w.land = land;
-      w.free = !seen && !loved && !moving; w.shut = p.asleep; w.touch = loved ? p.part || "back" : ""; w.lapping = p.meal === "water"; w.dark = 1 - Math.max(light.day, lampLevel * 0.6);
+      w.free = !seen && !loved && !moving; w.shut = p.asleep; w.touch = loved ? p.part || "back" : ""; w.carry = toy.carry === p; w.lapping = p.meal === "water"; w.dark = 1 - Math.max(light.day, lampLevel * 0.6);
       w.mood = p.asleep ? "sleepy" : loved || what === "happy" ? "happy" : chasing || what === "stalk" || what === "reach" || what === "leap" ? "playful" : seen || on.contains("perked") ? "curious" : what === "lie" && light.day < 0.3 ? "sleepy" : "calm";
       w.wag = p.def.species === "dog" && !p.asleep ? (w.mood === "happy" ? 1 : on.contains("perked") || chasing ? 0.8 : p.busy || seen ? 0.4 : 0) : 0;
       movePet(m, w);
       m.root.updateMatrixWorld(true); m.bone.head.getWorldPosition(eyeAt); a.eye[0] = eyeAt.x; a.eye[1] = eyeAt.y; a.eye[2] = eyeAt.z;
-      if (toy.carry === p) ball.position.set(eyeAt.x + Math.cos(a.face) * 0.42, eyeAt.y - 0.16, eyeAt.z - Math.sin(a.face) * 0.42);   // carried in the mouth
+      if (toy.carry === p) m.bone.head.localToWorld(ball.position.copy(m.mouth));                                              // carried in the mouth
 
-      a.shadow.visible = !a.leapAt; a.shadow.position.set(a.at.x, floor + 0.022, a.at.z); a.shadow.rotation.y = a.face; a.shadow.scale.set(what === "sit" ? 0.75 : 1, 1, up ? 0.3 : 0.45);
-      if (p === api.selected()) { ring.visible = !a.leapAt; ring.position.set(a.at.x, floor + 0.026, a.at.z); ring.rotation.y = up ? 0 : a.face; ring.scale.set(up ? 0.55 : 1, 1, up ? 0.3 : 0.56); }
+      a.shadow.visible = !a.leap; a.shadow.position.set(a.at.x, floor + 0.022, a.at.z); a.shadow.rotation.y = a.face; a.shadow.scale.set(what === "sit" ? 0.75 : 1, 1, up ? 0.3 : 0.45);
+      if (p === api.selected()) { ring.visible = !a.leap; ring.position.set(a.at.x, floor + 0.026, a.at.z); ring.rotation.y = up ? 0 : a.face; ring.scale.set(up ? 0.55 : 1, 1, up ? 0.3 : 0.56); }
       a.perk.visible = on.contains("perked"); a.perk.position.set(eyeAt.x, eyeAt.y + 0.68, eyeAt.z + 0.05); a.perk.rotation.y = yaw;
       const zt = calm ? 0.5 : now / 3000 % 1;
       a.z.visible = p.asleep; a.z.position.set(eyeAt.x + 0.1 + zt * 0.15, eyeAt.y + 0.38 + zt * 0.4, eyeAt.z + 0.1); a.z.rotation.y = yaw; a.z.material.opacity = Math.sin(zt * Math.PI);
