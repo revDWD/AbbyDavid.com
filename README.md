@@ -5,7 +5,7 @@ A plain static site: HTML and CSS, no build step. The only JavaScript is the pet
 ```
 index.html      homepage (a curated selection)
 projects/       projects that are not on the homepage (/projects/)
-pets/           the little pet toy (/pets/): index.html, pets.js, and room3d.js + pets3d.js for 3D
+pets/           the little pet toy (/pets/): index.html, pets.js, and room3d.js + pets3d.js + decor3d.js for 3D
 404.html        "not found" page (GitHub Pages serves it automatically)
 styles.css      all styling; colors and fonts are at the top
 theme.js        the light/dark switch (remembers the choice in localStorage)
@@ -44,7 +44,7 @@ Self-hosted (no requests to font CDNs), all under the SIL Open Font License 1.1;
 - `assets/ecotox-id.webp`, `assets/pokecloisonne.webp`, `assets/at-fitness-tracker.webp`: screenshots of our own projects (the PokeCloisonne one shows a Charizard card outline, supplied by David, cropped and coloured in the app). The AT Fitness Tracker one is not used on any page at the moment.
 - `assets/wire-forming-jig.webp`: render of the cloisonné wire-forming jig's parts, supplied by David and cropped.
 - `assets/og-image.png` (homepage), `og-projects.png` and `og-pets.png`: 1200×630 previews shown when a page is shared. They are drawn from the site's own fonts, sprites and pet room; the projects one shows the AT Fitness Tracker camp scene. Update a page's `og:image:alt` if its picture changes.
-- The framed specimen in the pet room is an original line drawing made for this site (CSS). No third-party photos are used. Charizard, in the PokeCloisonne screenshot, is a Pokémon character (© Nintendo, Creatures, GAME FREAK). If you add one (for example a macro photo from Wikimedia Commons), record the creator, source URL and license here, and don't hotlink it.
+- The stiletto portrait in the pet room is an original painting made for this site (`assets/pets/room/portrait.jpg`). No third-party photos are used. Charizard, in the PokeCloisonne screenshot, is a Pokémon character (© Nintendo, Creatures, GAME FREAK). If you add one (for example a macro photo from Wikimedia Commons), record the creator, source URL and license here, and don't hotlink it.
 
 ## Placeholders still to replace
 
