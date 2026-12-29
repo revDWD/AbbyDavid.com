@@ -515,7 +515,7 @@
       return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || unitsApart(a, at) - unitsApart(b, at);
     });
     var list = chosen ? [chosen].concat(free) : free;
-    if (!list.length) list = [sel];
+    if (!list.length) { $("say").textContent = "The bowl is ready for whenever someone wants it."; return; }
     if (kind === "water") { sip(list[0]); return; }
     var first = list[0].def.name;
     queue = list; serve();
@@ -587,7 +587,7 @@
     var p = chosen || (free.indexOf(sel) >= 0 ? sel : free[0]);
     if (!p) { restBall(); return; }
     chase(p, to);
-    var watcher = free.filter(function (o) { return o !== p; })[0];
+    var watcher = free.filter(function (o) { return o !== p && !o.moving; })[0];
     if (watcher) {
       setDir(watcher, to.fx > watcher.fx ? 1 : -1);
       if (watcher.pose !== "lie") setPose(watcher, "sit");
@@ -634,10 +634,9 @@
   function startHunt(chosen) {
     var near = pets.filter(function (p) { return p !== chosen && !p.busy && !p.asleep; }).sort(function (a, b) { return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || (a.def.species === "cat" ? 0 : 1) - (b.def.species === "cat" ? 0 : 1); });
     hunters = (chosen ? [chosen] : []).concat(near).slice(0, 2);
-    if (!hunters.length) hunters = [sel];
     hunters.forEach(function (p) { join(p); });
     clearInterval(huntTimer); huntTimer = setInterval(hunt, 160);
-    $("say").textContent = hunters.map(function (p) { return p.def.name; }).join(" and ") + (hunters.length > 1 ? " have" : " has") + " spotted the feather.";
+    if (hunters.length) $("say").textContent = hunters.map(function (p) { return p.def.name; }).join(" and ") + (hunters.length > 1 ? " have" : " has") + " spotted the feather.";
   }
   function join(p) { engage(p); p.hunt = { at: Date.now() + rand(900, 1600), goal: null, won: false }; perk(p); }
   function hunt() {
@@ -810,7 +809,7 @@
       } else if ((hit.thing === "ball" || hit.thing === "wand")) goHome();
       else throwBall(hit);
     } else if (dragged || hit.thing === "ball" || hit.thing === "wand") goHome();
-    else moveTool(hit.fx, hit.ft, hit.h, 350);
+    else { moveTool(hit.fx, hit.ft, hit.h, 350); restTool(); }
   }
   function handDown(e) {
     if (!e.isPrimary || e.button > 0) return;
