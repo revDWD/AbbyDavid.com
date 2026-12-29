@@ -7,7 +7,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 const some = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;      // the same "random" numbers every visit
 
 export function decorate(T, k) {
-  const { add, mat, still, HALF, BACK, FRONT, TALL, WIN, PLANT, BED, FOOD, WATER, lampAt } = k;
+  const { add, mat, still, HALF, BACK, FRONT, TALL, LONG, WIN, PLANT, BED, FOOD, WATER, lampAt } = k;
   const V = (x, y, z = 0) => new T.Vector3(x, y, z);
 
   /* ---------- helpers ---------- */
@@ -47,12 +47,16 @@ export function decorate(T, k) {
     c.globalAlpha = 0.62; for (const [x, y, f] of [[w * 0.25, h * 0.27, false], [w * 0.75, h * 0.77, true], [w * 0.75, h * -0.23, true], [w * 0.25, h * 1.27, false]]) sprig(c, x, y, 1.02, f);
   }, rx, ry);
   {
-    const L = WIN.x - WIN.w / 2, R = WIN.x + WIN.w / 2, B = WIN.y - WIN.h / 2, U = WIN.y + WIN.h / 2, deep = FRONT - BACK;
+    const L = WIN.x - WIN.w / 2, R = WIN.x + WIN.w / 2, B = WIN.y - WIN.h / 2, U = WIN.y + WIN.h / 2, deep = LONG - BACK;
     const back = new T.Shape([[-HALF, 0], [HALF, 0], [HALF, TALL], [-HALF, TALL]].map(q => new T.Vector2(...q)));
     back.holes.push(new T.Path([[L, B], [L, U], [R, U], [R, B]].map(q => new T.Vector2(...q))));
     add(new T.ShapeGeometry(back), mat(0xffffff, { map: wallpaper(1 / WP[0], 1 / WP[1]) }), 0, 0, BACK);   // one piece, with the window cut out
-    const side = mat(0xffffff, { map: wallpaper(deep / WP[0], TALL / WP[1]) });
-    for (const s of [-1, 1]) add(new T.BoxGeometry(0.2, TALL, deep + 0.2), side, s * (HALF + 0.1), TALL / 2, (BACK + FRONT) / 2 - 0.1);
+    // Side walls. They cast no shadow, so the light over the visitor's shoulder still gets in.
+    const sidePaper = wallpaper(1 / WP[0], 1 / WP[1]);
+    for (const s of [-1, 1]) {
+      const w = add(new T.ShapeGeometry(new T.Shape([[BACK, 0], [LONG, 0], [LONG, TALL], [BACK, TALL]].map(q => new T.Vector2(...q)))), mat(0xffffff, { map: sidePaper, side: T.DoubleSide }), s * HALF, 0, 0, still, false); w.rotation.y = -Math.PI / 2;
+    }
+    const ceiling = add(new T.PlaneGeometry(HALF * 2, deep), mat(0xf6ead2), 0, TALL, (BACK + LONG) / 2, still, false); ceiling.rotation.x = Math.PI / 2;
 
     const boards = paint(1024, 512, (c, w, h) => {
       const R = some(5), n = 8, t = h / n;
@@ -65,20 +69,21 @@ export function decorate(T, k) {
         c.fillStyle = "rgba(255,232,196,.22)"; c.fillRect(x, y, l, 2); c.fillStyle = "rgba(70,34,14,.62)"; c.fillRect(x, y + t - 2, l, 2); c.fillRect(x + l - 2, y, 2, t); c.restore();
       }
     }, (HALF * 2 + 6) / 4, (deep + 2.6) / 2.1);
-    add(new T.BoxGeometry(HALF * 2 + 6, 0.25, deep + 2.6), mat(0xffffff, { map: boards, roughness: 0.5 }), 0, -0.125, (BACK + FRONT) / 2 + 1.2);
+    add(new T.BoxGeometry(HALF * 2 + 6, 0.25, deep + 2.6), mat(0xffffff, { map: boards, roughness: 0.5 }), 0, -0.125, (BACK + LONG) / 2 + 1.2);
 
     const rail = (w, x, z, turn) => {
       const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = turn; still.add(g);
       add(new T.BoxGeometry(w, 1, 0.04), cream, 0, 0.5, 0.02, g, false);
+      soft(w, 0.1, 0.2, 0.03, cream, 0, TALL - 0.05, 0.1, g, false); soft(w, 0.12, 0.1, 0.04, cream, 0, TALL - 0.15, 0.05, g, false);        // cornice
       const n = Math.round(w / 0.84), each = w / n;
       for (let i = 0; i < n; i++) { const px = (i + 0.5 - n / 2) * each; soft(each - 0.14, 0.6, 0.05, 0.022, cream, px, 0.58, 0.045, g); soft(each - 0.27, 0.47, 0.05, 0.022, cream, px, 0.58, 0.066, g); }
       soft(w, 0.07, 0.13, 0.03, oakH, 0, 1.03, 0.06, g); soft(w, 0.035, 0.09, 0.015, oakH, 0, 0.978, 0.045, g); soft(w, 0.2, 0.09, 0.025, nutH, 0, 0.1, 0.045, g); soft(w, 0.05, 0.12, 0.022, nutH, 0, 0.025, 0.06, g);
     };
-    rail(HALF * 2, 0, BACK, 0); rail(deep, -HALF, (BACK + FRONT) / 2, Math.PI / 2); rail(deep, HALF, (BACK + FRONT) / 2, -Math.PI / 2);
+    rail(HALF * 2, 0, BACK, 0); rail(deep, -HALF, (BACK + LONG) / 2, Math.PI / 2); rail(deep, HALF, (BACK + LONG) / 2, -Math.PI / 2);
     // soft shade where surfaces meet
     const dim = new T.MeshBasicMaterial({ color: 0x3a1c0a, transparent: true, depthWrite: false, map: paint(4, 64, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(255,255,255,.42)"); g.addColorStop(0.35, "rgba(255,255,255,.13)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, w, h); }) });
     const shade = (w, d, x, y, z, rx, rz = 0) => { const m = add(new T.PlaneGeometry(w, d), dim, x, y, z, still, false); m.rotation.set(rx, 0, rz); };
-    shade(HALF * 2, 0.7, 0, 0.004, BACK + 0.44, -Math.PI / 2); shade(deep, 0.6, -HALF + 0.38, 0.005, (BACK + FRONT) / 2, -Math.PI / 2, Math.PI / 2); shade(deep, 0.6, HALF - 0.38, 0.005, (BACK + FRONT) / 2, -Math.PI / 2, -Math.PI / 2);
+    shade(HALF * 2, 0.7, 0, 0.004, BACK + 0.44, -Math.PI / 2); shade(deep, 0.6, -HALF + 0.38, 0.005, (BACK + LONG) / 2, -Math.PI / 2, Math.PI / 2); shade(deep, 0.6, HALF - 0.38, 0.005, (BACK + LONG) / 2, -Math.PI / 2, -Math.PI / 2);
     shade(TALL, 0.5, -HALF + 0.25, TALL / 2, BACK + 0.004, 0, Math.PI / 2); shade(TALL, 0.5, HALF - 0.25, TALL / 2, BACK + 0.004, 0, -Math.PI / 2);
   }
 

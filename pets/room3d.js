@@ -38,13 +38,7 @@ export async function start(api) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });   // throws without WebGL; pets.js then keeps the flat room
   renderer.shadowMap.enabled = true; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1.12;   // keeps bright spots from burning out
   const scene = new T.Scene(); scene.background = new T.Color(0x33261d);
-  const camera = new T.PerspectiveCamera(27, 1.6, 0.1, 60);
-  let yaw = 0, yawTo = 0, pitch = 0, pitchTo = 0;
-  function aim() {
-    const tall = camera.aspect < 1.45, far = tall ? 12.1 : 11.3;
-    camera.position.set(Math.sin(yaw) * far, (tall ? 4.4 : 3.15) + pitch, Math.cos(yaw) * far - 0.4);
-    camera.lookAt(0, tall ? 1.35 : 1.52, -0.5);
-  }
+  const camera = new T.PerspectiveCamera(30, 1.6, 0.1, 60);
 
   /* ---------- materials and helpers ---------- */
   const mat = (color, more) => new T.MeshStandardMaterial({ color, roughness: 0.9, ...more });
@@ -72,19 +66,66 @@ export async function start(api) {
   }
 
   /* ---------- the room: 1 unit = 16 pet pixels ---------- */
-  const HALF = 6.1, BACK = -2.4, FRONT = 3.0, TALL = 5.6;
+  // The walls and floor run on past the camera (LONG), so they fill the view whatever its shape.
+  const HALF = 6.1, BACK = -2.4, FRONT = 3.0, TALL = 6.2, LONG = 17;
   const WIN = { x: -2.9, y: 2.2, w: 1.75, h: 1.5 };
   const lampAt = new T.Vector3(3.76, 1.98, BACK + 0.42);
   const PLANT = { x: 1.72, y: 1.19, z: BACK + 0.42 }, BED = place(0.9, 0.6), where = n => place(api.places[n].fx, api.places[n].ft), FOOD = where("food"), WATER = where("water");
   // Where cats can jump up to, and which way they face there.
   const PERCH = api.perches;
 
+  /* ---------- camera ---------- */
+  // Each view is a list of points that have to be in the picture. From its direction (yaw, tilt) the camera backs off
+  // just far enough to show them all, whatever the shape of the stage. `aim` then glides from view to view.
+  const [RX, RZ] = [0, 0.55], [bedX, bedZ] = BED, binX = where("bin")[0];
+  const VIEWS = {
+    room: { yaw: 0, tilt: 0.2, points: [[binX - 0.45, 0, -1.3], [WATER[0] - 0.4, 0, WATER[1]], [bedX + 1.15, 0, bedZ], [PERCH.treeLow.x + 0.55, 1.6, PERCH.treeLow.z], [PERCH.treeHigh.x, 3.2, PERCH.treeHigh.z], [WIN.x, 3.95, BACK], [-4.7, 0, 2.3], [4.7, 0, 2.3]] },
+    play: { yaw: 0, tilt: 0.25, points: [[RX - 3.2, 0, RZ - 1], [RX + 3.2, 0, RZ - 1], [RX - 2.7, 0, RZ + 1.4], [RX + 2.7, 0, RZ + 1.4], [RX, 2, RZ - 1.2]] },
+    food: { yaw: 0.3, tilt: 0.24, points: [[binX - 0.4, 0, -1.3], [binX, 1.7, -1.5], [WATER[0] - 0.35, 0, WATER[1] + 0.9], [FOOD[0] + 1.9, 0, FOOD[1]], [FOOD[0] + 0.9, 0, FOOD[1] + 1.2]] }
+  };
+  function petView(p) {
+    const a = actors.find(a => a.p === p); if (!a) return VIEWS.room;
+    const { x, y, z } = a.at, high = p.pose === "lie" || p.pose === "sleep" ? 1.35 : 1.75;
+    return { yaw: -x * 0.055, tilt: 0.15, points: [[x - 1.05, y - 0.2, z], [x + 1.05, y - 0.2, z], [x, y + high, z]] };
+  }
+  const dir = new T.Vector3(), over = new T.Vector3(), up3 = new T.Vector3();
+  const facing = (yaw, tilt) => { dir.set(-Math.sin(yaw) * Math.cos(tilt), -Math.sin(tilt), -Math.cos(yaw) * Math.cos(tilt)); over.set(Math.cos(yaw), 0, -Math.sin(yaw)); up3.crossVectors(over, dir); };
+  function frameUp({ yaw, tilt, points }) {                         // where to look and how far to stand back
+    facing(yaw, tilt); const tall = Math.tan(camera.fov * Math.PI / 360) * 0.97, wide = tall * camera.aspect, e = [-1e9, 1e9, -1e9, 1e9];
+    for (const [x, y, z] of points) {
+      const r = x * over.x + z * over.z, u = x * up3.x + y * up3.y + z * up3.z, d = x * dir.x + y * dir.y + z * dir.z;
+      e[0] = Math.max(e[0], r - wide * d); e[1] = Math.min(e[1], r + wide * d); e[2] = Math.max(e[2], u - tall * d); e[3] = Math.min(e[3], u + tall * d);
+    }
+    const back = Math.max((e[0] - e[1]) / 2 / wide, (e[2] - e[3]) / 2 / tall), far = Math.max(4.6, back), r = (e[0] + e[1]) / 2, u = (e[2] + e[3]) / 2;
+    // the point looked at is on the view line, level with the middle of the listed points
+    const mid = points.reduce((m, [x, y, z]) => m + (x * dir.x + y * dir.y + z * dir.z) / points.length, 0), at = i => over.getComponent(i) * r + up3.getComponent(i) * u + dir.getComponent(i) * mid;
+    return [at(0), at(1), at(2), far + mid, yaw, tilt];
+  }
+  let yaw = 0, yawTo = 0, pitch = 0, pitchTo = 0, cam = null, shown = "";      // yaw and pitch: how far the visitor has turned the view
+  const drift = [0, 0, 0, 0, 0, 0];
+  function aim(dt) {
+    const f = api.focus() || {}, mode = f.mode === "pet" ? f.pet && f.pet.def.id : f.mode, calm = api.reduce(), next = mode !== shown;
+    if (next) { shown = mode; yawTo = pitchTo = 0; }
+    const goal = frameUp(f.mode === "pet" && f.pet ? petView(f.pet) : VIEWS[f.mode] || VIEWS.room);
+    if (!cam || (calm && (next || Math.hypot(...goal.map((g, i) => g - cam[i])) > 0.7))) { cam = goal; drift.fill(0); yaw = yawTo; pitch = pitchTo; }
+    else if (!calm) {
+      // A spring that never overshoots: it starts and stops gently, can be turned round half way, and smooths out a walk.
+      const W = 6.5, k = Math.exp(-W * dt);
+      goal.forEach((g, i) => { const off = cam[i] - g, push = (drift[i] + W * off) * dt; cam[i] = g + (off + push) * k; drift[i] = (drift[i] - W * push) * k; });
+    }
+    const turn = calm ? 1 : 1 - Math.exp(-dt * 6); yaw += (yawTo - yaw) * turn; pitch += (pitchTo - pitch) * turn;
+    const [x, y, z, far, yaw0, tilt] = cam; facing(yaw0 + yaw, clamp(tilt + pitch, 0.02, 0.6));
+    camera.position.set(clamp(x - dir.x * far, 0.5 - HALF, HALF - 0.5), clamp(y - dir.y * far, 0.4, TALL - 0.4), Math.min(z - dir.z * far, LONG - 1)); camera.lookAt(x, y, z);
+    swing = yaw0 + yaw;
+  }
+  let swing = 0;                                                    // which way small signs have to turn to face the camera
+
   { // unseen screens, so daylight only gets in through the window
     const L = WIN.x - WIN.w / 2, R = WIN.x + WIN.w / 2, B = WIN.y - WIN.h / 2, U = WIN.y + WIN.h / 2, shade = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     box(24, 12, 0.1, shade, 0, U + 6, BACK - 0.22); box(24, 4, 0.1, shade, 0, B - 2, BACK - 0.22);
     box(12, 12, 0.1, shade, L - 6, 2, BACK - 0.22); box(12, 12, 0.1, shade, R + 6, 2, BACK - 0.22);
   }
-  const { lampShade, picture, seasonal, bulbs, leaf, leafy, finds: FINDS } = decorate(T, { add, mat, still, HALF, BACK, FRONT, TALL, WIN, PLANT, BED, FOOD, WATER, lampAt, portrait: painting });
+  const { lampShade, picture, seasonal, bulbs, leaf, leafy, finds: FINDS } = decorate(T, { add, mat, still, HALF, BACK, FRONT, TALL, LONG, WIN, PLANT, BED, FOOD, WATER, lampAt, portrait: painting });
   merge(still); Object.values(seasonal).forEach(g => { merge(g); g.visible = false; scene.add(g); });
 
   /* ---------- lights ---------- */
@@ -282,7 +323,7 @@ export async function start(api) {
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), eyeAt = new T.Vector3(), cursor = { at: new T.Vector3(), time: -1e9 };
   let posed = 0;
   function pose(now) {
-    const calm = api.reduce(), turn = 0.18, dt = clamp((now - posed) / 1000, 0, 0.1), toy = api.ball(), tool = api.tool(), hand = tool && place(tool.fx, tool.ft); posed = now;
+    const calm = api.reduce(), dt = clamp((now - posed) / 1000, 0, 0.1), toy = api.ball(), tool = api.tool(), hand = tool && place(tool.fx, tool.ft); posed = now;
     const holding = toys.update({ tool: tool && { ...tool, x: hand[0], y: tool.h, z: hand[1] }, bowl: api.bowl, drinking: api.pets.some(p => p.meal === "water" && p.el.classList.contains("munch")), ballOut: toy.shown, dt, now, calm });
     for (const a of actors) {
       const p = a.p, m = a.m, on = p.el.classList, time = now / 1000, up = PERCH[p.perch], old = a.at.clone();
@@ -349,9 +390,9 @@ export async function start(api) {
 
       a.shadow.visible = !a.leap; a.shadow.position.set(a.at.x, floor + 0.022, a.at.z); a.shadow.rotation.y = a.face; a.shadow.scale.set(what === "sit" ? 0.75 : 1, 1, up ? 0.3 : 0.45);
       if (p === api.selected()) { ring.visible = !a.leap; ring.position.set(a.at.x, floor + 0.026, a.at.z); ring.rotation.y = up ? 0 : a.face; ring.scale.set(up ? 0.55 : 1, 1, up ? 0.3 : 0.56); }
-      a.perk.visible = on.contains("perked"); a.perk.position.set(eyeAt.x, eyeAt.y + 0.68, eyeAt.z + 0.05); a.perk.rotation.y = yaw;
+      a.perk.visible = on.contains("perked"); a.perk.position.set(eyeAt.x, eyeAt.y + 0.68, eyeAt.z + 0.05); a.perk.rotation.y = swing;
       const zt = calm ? 0.5 : now / 3000 % 1;
-      a.z.visible = p.asleep; a.z.position.set(eyeAt.x + 0.1 + zt * 0.15, eyeAt.y + 0.38 + zt * 0.4, eyeAt.z + 0.1); a.z.rotation.y = yaw; a.z.material.opacity = Math.sin(zt * Math.PI);
+      a.z.visible = p.asleep; a.z.position.set(eyeAt.x + 0.1 + zt * 0.15, eyeAt.y + 0.38 + zt * 0.4, eyeAt.z + 0.1); a.z.rotation.y = swing; a.z.material.opacity = Math.sin(zt * Math.PI);
     }
     floatDust(now); popFinds(now);
     ball.visible = toy.shown || (!!tool && tool.kind === "ball");
@@ -362,12 +403,12 @@ export async function start(api) {
     }
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i], age = (now - d.at) / 1000, life = d.kind === "heart" ? 1.3 : 1.8;
-      d.m.visible = age > 0; d.m.rotation.y = yaw;
+      d.m.visible = age > 0; d.m.rotation.y = swing;
       if (d.kind === "heart") d.m.position.y = d.y + (calm ? 0 : age * 0.7);
       else { d.m.position.y = Math.max(0.05, d.y - age * 1.2); d.m.position.x = d.x + Math.sin(age * 5) * 0.12; d.m.rotation.z = age * 3; }
       if (age > life) { scene.remove(d.m); drops.splice(i, 1); }
     }
-    yaw += (yawTo - yaw) * turn; pitch += (pitchTo - pitch) * turn; aim();
+    aim(dt);
   }
 
   /* ---------- size ---------- */
@@ -375,7 +416,7 @@ export async function start(api) {
   function resize() {
     const w = api.stage.clientWidth, h = api.stage.clientHeight; if (!w || !h) return;
     renderer.setPixelRatio(sharp); renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.fov = camera.aspect < 1.45 ? 26.8 : 27; camera.updateProjectionMatrix();
+    camera.aspect = w / h; camera.fov = clamp(Math.atan(0.42 / camera.aspect) * 360 / Math.PI, 24, 44); camera.updateProjectionMatrix(); cam = null;
   }
 
   /* ---------- taps and looking around ---------- */
@@ -412,13 +453,13 @@ export async function start(api) {
   }
   window.addEventListener("pointermove", e => {                     // pets notice the pointer
     if (e.target !== canvas || e.pointerType !== "mouse") return;
-    const hit = find(e), { origin: o, direction: d } = ray.ray; cursor.at.copy(d).multiplyScalar((2.2 - o.z) / d.z).add(o); cursor.time = performance.now();
+    const hit = find(e), { origin: o, direction: d } = ray.ray; cursor.at.copy(d).multiplyScalar(Math.max((2.2 - o.z) / d.z, cam[3] * 0.7)).add(o); cursor.time = performance.now();
     canvas.classList.toggle("over", !!(hit.pet || hit.thing));
   });
   let from = { yaw: 0, pitch: 0 };
   function look(dx, dy, tilt) {                                     // drag to look around; no arguments: a new drag starts here
     if (dx === undefined) { from = { yaw: yawTo, pitch: pitchTo }; return; }
-    yawTo = clamp(from.yaw - dx * 0.0022, -0.42, 0.42); if (tilt) pitchTo = clamp(from.pitch + dy * 0.008, -1.1, 1.6);
+    yawTo = clamp(from.yaw - dx * 0.0022, -0.42, 0.42); if (tilt) pitchTo = clamp(from.pitch + dy * 0.0012, -0.14, 0.2);
   }
 
   /* ---------- go ---------- */
