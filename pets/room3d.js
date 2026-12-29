@@ -67,7 +67,7 @@ export async function start(api) {
 
   /* ---------- the room: 1 unit = 16 pet pixels ---------- */
   // The walls and floor run on past the camera (LONG), so they fill the view whatever its shape.
-  const HALF = 6.1, BACK = -2.4, FRONT = 3.0, TALL = 6.2, LONG = 17;
+  const HALF = 6.1, BACK = -2.4, FRONT = 3.0, TALL = 6.2, LONG = 20;
   const WIN = { x: -2.9, y: 2.42, w: 2.3, h: 1.94 };
   const lampAt = new T.Vector3(3.76, 1.98, BACK + 0.42);
   const PLANT = { x: 1.64, y: 1.19, z: BACK + 0.42 }, BED = place(0.9, 0.6), where = n => place(api.places[n].fx, api.places[n].ft), FOOD = where("food"), WATER = where("water"), [RX, RZ] = [-0.05, 0.55];
@@ -125,7 +125,7 @@ export async function start(api) {
     box(24, 12, 0.1, shade, 0, U + 6, BACK - 0.22); box(24, 4, 0.1, shade, 0, B - 2, BACK - 0.22);
     box(12, 12, 0.1, shade, L - 6, 2, BACK - 0.22); box(12, 12, 0.1, shade, R + 6, 2, BACK - 0.22);
   }
-  const { lampShade, picture, seasonal, bulbs, leaf, leafy, finds: FINDS } = decorate(T, { perches: PERCH, rug: [RX, RZ], add, mat, still, HALF, BACK, FRONT, TALL, LONG, WIN, PLANT, BED, FOOD, WATER, lampAt, portrait: painting });
+  const { lampShade, picture, ceiling, seasonal, bulbs, leaf, leafy, finds: FINDS } = decorate(T, { perches: PERCH, rug: [RX, RZ], stood: [[...where("bin"), 1.25, 1.1], [...where("jug"), 0.75, 0.65], [...where("basket"), 1.15, 0.95]], add, mat, still, HALF, BACK, FRONT, TALL, LONG, WIN, PLANT, BED, FOOD, WATER, lampAt, portrait: painting });
   merge(still); Object.values(seasonal).forEach(g => { merge(g); g.visible = false; scene.add(g); });
 
   /* ---------- lights ---------- */
@@ -266,11 +266,11 @@ export async function start(api) {
       Object.assign(c, { left: b[0], right: b[1], bottom: b[2], top: b[3] }); c.updateProjectionMatrix(); }
     sun.color.set(up ? blend("#fff0cf", "#ff9a55", low) : "#9db4ff");
     sun.intensity = (up ? mix(2.6, 4.6, smooth(0, 0.35, height)) : 1.5) * (1 - 0.95 * smooth(0.1, 0.75, grey));
-    sky.color.set(blend(blend(blend("#7f8fd0", "#fff6e6", day), "#ffc79a", low * 0.6), blend("#7f8fd0", "#dfe8f0", day), grey * 0.7));
-    sky.groundColor.set(blend("#56426a", "#dcb28c", day)); sky.intensity = mix(1.7, 2.1, day) * (1 - 0.12 * grey);
-    fill.intensity = mix(0.35, 1.5, day) * (1 - 0.3 * grey); fill.color.set(blend("#8a93d8", "#fff1dc", day));
+    sky.color.set(blend(blend(blend("#a8a2d6", "#fff4e0", day), "#ffc79a", low * 0.6), blend("#a8a2d6", "#e2e8ec", day), grey * 0.7));
+    sky.groundColor.set(blend("#7d5a62", "#d9a67c", day)); sky.intensity = mix(2.1, 1.8, day) * (1 - 0.12 * grey); ceiling.emissiveIntensity = mix(0.1, 0.5, day);
+    fill.intensity = mix(0.6, 1.85, day) * (1 - 0.3 * grey); fill.color.set(blend("#c3a6c4", "#fff0d8", day));
     lampLevel = d.lamp === "on" ? 1 : d.lamp === "off" ? 0 : Math.max(smooth(0.1, 0.8, 1 - day), d.wx === "rain" || d.wx === "storm" ? 0.75 : 0);
-    lamp.intensity = 6.5 * lampLevel; lampShade.emissiveIntensity = mix(0.05, 1.0, lampLevel); picture.emissiveIntensity = mix(0, 0.55, Math.max(1 - day, lampLevel * 0.4));
+    lamp.intensity = 7.5 * lampLevel; lampShade.emissiveIntensity = mix(0.05, 1.0, lampLevel); picture.emissiveIntensity = mix(0, 0.55, Math.max(1 - day, lampLevel * 0.4));
     lights.forEach(l => { l.shadow.needsUpdate = true; });
     bulbs.forEach(b => { b.emissiveIntensity = mix(0.25, 1.6, 1 - day); });
     for (const k in seasonal) seasonal[k].visible = d.event === k || (k === "leaves" && d.event === "halloween");
@@ -420,20 +420,20 @@ export async function start(api) {
   function resize() {
     const w = api.stage.clientWidth, h = api.stage.clientHeight; if (!w || !h) return;
     renderer.setPixelRatio(sharp); renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.fov = clamp(Math.atan(0.42 / camera.aspect) * 360 / Math.PI, 24, 44); camera.updateProjectionMatrix(); cam = null;
+    camera.aspect = w / h; camera.fov = clamp(Math.atan(0.42 / camera.aspect) * 360 / Math.PI, 24, 58); camera.updateProjectionMatrix(); cam = null;
   }
 
   /* ---------- taps and looking around ---------- */
   const targets = [];
   const target = (name, w, h, d, x, y, z) => { const m = box(w, h, d, INK, x, y, z, scene, false); m.visible = false; m.userData.tap = name; targets.push(m); };
   target("window", WIN.w + 1.2, WIN.h + 0.5, 0.3, WIN.x, WIN.y, BACK); target("plant", 0.8, 1.2, 0.7, PLANT.x, PLANT.y + 0.55, PLANT.z);
-  target("lamp", 0.8, 1.1, 0.6, lampAt.x, 1.7, lampAt.z); target("bed", 2.2, 0.35, 1.4, BED[0], 0.17, BED[1]);
+  target("lamp", 0.8, 1.1, 0.6, lampAt.x, 1.7, lampAt.z); target("bed", 2.3, 0.42, 1.6, BED[0], 0.21, BED[1]);
   // Things to pick up or fill, a little larger than they look so fingers can find them.
   { const [bx, bz] = where("bin"), [jx, jz] = where("jug"), [tx, tz] = where("basket");
     target("scoop", 0.8, 0.85, 0.85, bx, 0.42, bz); target("jug", 0.5, 0.7, 0.45, jx - 0.02, 0.33, jz); target("food", 0.66, 0.34, 0.66, FOOD[0], 0.17, FOOD[1]); target("water", 0.66, 0.34, 0.66, WATER[0], 0.17, WATER[1]);
     target("ball", 0.62, 0.62, 0.7, tx - 0.12, 0.3, tz); target("wand", 0.36, 1.15, 0.5, tx + 0.36, 0.62, tz); target("loose", 0.55, 0.5, 0.5, 0, 0, 0); }
   const HANDY = ["scoop", "jug", "food", "water", "ball", "wand", "loose"], loose = targets[targets.length - 1];
-  const ray = new T.Raycaster(), at = new T.Vector2();
+  const ray = new T.Raycaster(), at = new T.Vector2(), close = new T.Vector3();
   function find(e) {
     const r = canvas.getBoundingClientRect();
     at.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(at, camera);
@@ -445,7 +445,13 @@ export async function start(api) {
       if (pet.object === actor.touch[1]) part = pet.point.y < actor.eye[1] - 0.06 ? "chin" : "head";
       return { pet: actor.p, part, at: pet.point };
     }
-    return hits[0] ? { thing: hits[0].name } : {};
+    if (["lamp", "plant"].includes(hits[0]?.name) || api.tool()) return hits[0] ? { thing: hits[0].name } : {};
+    // Nothing right under the pointer: take the pet or thing whose middle is nearest, within a fingertip.
+    let best = null, reach = e.pointerType === "mouse" ? 8 : 26;
+    const nearest = (m, hit) => { m.getWorldPosition(close); const v = eyeAt.copy(close).project(camera), d = Math.hypot((v.x - at.x) * r.width, (v.y - at.y) * r.height) / 2; if (d < reach) { reach = d; best = hit(); } };
+    for (const a of actors) a.touch.forEach((t, i) => nearest(t, () => ({ pet: a.p, part: i ? "head" : "back", at: close.clone() })));
+    for (const t of targets) if (HANDY.includes(t.userData.tap)) nearest(t, () => ({ thing: t.userData.tap }));
+    return best || (hits[0] ? { thing: hits[0].name } : {});
   }
   // What is under the pointer, and the spot in the room that something held there would be over.
   const LOW = 0.35, DEEP = -1.5;

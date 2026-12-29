@@ -28,7 +28,7 @@ export function decorate(T, k) {
   const grainH = paint(256, 128, (c, w, h) => grain(c, w, h, true)), grainV = paint(128, 256, (c, w, h) => grain(c, w, h, false));
   const wood = color => [mat(color, { map: grainH, roughness: 0.55 }), mat(color, { map: grainV, roughness: 0.55 })];
   const [oakH, oakV] = wood(0xb8804f), [nutH, nutV] = wood(0x8f5a35), dark = mat(0x4a2c1b), brass = mat(0xd9a441, { roughness: 0.3, metalness: 0.35 });
-  const cream = mat(0xf4e8d0, { roughness: 0.6 }), paper = mat(0xf6ecd6), ink = mat(0x2a2622), coral = mat(0xc2492f), teal = mat(0x2f7f7b), glaze = { roughness: 0.22 };
+  const cream = mat(0xf4e8d0, { roughness: 0.6 }), paper = mat(0xf6ecd6), ink = mat(0x2a2622), coral = mat(0xc2492f), teal = mat(0x2f7f7b), ceiling = mat(0xf6ead2, { emissive: 0xf6e2c0 }), glaze = { roughness: 0.22 };
 
   /* ---------- wallpaper, panelling, floor ---------- */
   function sprig(c, x, y, s, flip) {
@@ -43,8 +43,8 @@ export function decorate(T, k) {
   }
   const WP = [1.2, 1.35], wallpaper = (rx, ry) => paint(512, 576, (c, w, h) => {
     c.fillStyle = "#f2dcb6"; c.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 64) { c.fillStyle = "rgba(255,248,230,.32)"; c.fillRect(x, 0, 32, h); }
-    c.globalAlpha = 0.62; for (const [x, y, f] of [[w * 0.25, h * 0.27, false], [w * 0.75, h * 0.77, true], [w * 0.75, h * -0.23, true], [w * 0.25, h * 1.27, false]]) sprig(c, x, y, 1.02, f);
+    for (let x = 0; x < w; x += 64) { c.fillStyle = "rgba(255,248,230,.24)"; c.fillRect(x, 0, 32, h); }
+    c.globalAlpha = 0.46; for (const [x, y, f] of [[w * 0.25, h * 0.27, false], [w * 0.75, h * 0.77, true], [w * 0.75, h * -0.23, true], [w * 0.25, h * 1.27, false]]) sprig(c, x, y, 1.02, f);
   }, rx, ry);
   {
     const L = WIN.x - WIN.w / 2, R = WIN.x + WIN.w / 2, B = WIN.y - WIN.h / 2, U = WIN.y + WIN.h / 2, deep = LONG - BACK;
@@ -52,21 +52,21 @@ export function decorate(T, k) {
     back.holes.push(new T.Path([[L, B], [L, U], [R, U], [R, B]].map(q => new T.Vector2(...q))));
     add(new T.ShapeGeometry(back), mat(0xffffff, { map: wallpaper(1 / WP[0], 1 / WP[1]) }), 0, 0, BACK);   // one piece, with the window cut out
     // Side walls. They cast no shadow, so the light over the visitor's shoulder still gets in.
-    const sidePaper = wallpaper(1 / WP[0], 1 / WP[1]);
+    const sidePaper = mat(0xffffff, { map: wallpaper(1 / WP[0], 1 / WP[1]), side: T.DoubleSide });
     for (const s of [-1, 1]) {
-      const w = add(new T.ShapeGeometry(new T.Shape([[BACK, 0], [LONG, 0], [LONG, TALL], [BACK, TALL]].map(q => new T.Vector2(...q)))), mat(0xffffff, { map: sidePaper, side: T.DoubleSide }), s * HALF, 0, 0, still, false); w.rotation.y = -Math.PI / 2;
+      const w = add(new T.ShapeGeometry(new T.Shape([[BACK, 0], [LONG, 0], [LONG, TALL], [BACK, TALL]].map(q => new T.Vector2(...q)))), sidePaper, s * HALF, 0, 0, still, false); w.rotation.y = -Math.PI / 2;
     }
-    const ceiling = add(new T.PlaneGeometry(HALF * 2, deep), mat(0xf6ead2), 0, TALL, (BACK + LONG) / 2, still, false); ceiling.rotation.x = Math.PI / 2;
+    add(new T.PlaneGeometry(HALF * 2, deep), ceiling, 0, TALL, (BACK + LONG) / 2, still, false).rotation.x = Math.PI / 2;
 
     const boards = paint(1024, 512, (c, w, h) => {
       const R = some(5), n = 8, t = h / n;
       for (let i = 0; i < n; i++) for (let from = R() * w, j = 0, cut = [0.36 + R() * 0.1, 0.7 + R() * 0.08, 1]; j < 3; j++) for (const wrap of [0, w]) {
         // three boards to a row, drawn twice so the pattern repeats without a seam
         const R = some(1 + i * 3 + j), x = from + (j ? cut[j - 1] : 0) * w - wrap, l = (cut[j] - (j ? cut[j - 1] : 0)) * w, tone = (R(), R(), R()), y = i * t; c.save(); c.beginPath(); c.rect(x, y, l, t); c.clip();
-        c.fillStyle = `rgb(${mix(188, 214, tone)},${mix(128, 153, tone)},${mix(82, 102, tone)})`; c.fillRect(x, y, l, t);
+        c.fillStyle = `rgb(${mix(194, 211, tone)},${mix(134, 150, tone)},${mix(87, 100, tone)})`; c.fillRect(x, y, l, t);
         for (let j = 0; j < 15; j++) { const v = y + R() * t, b = (R() - 0.5) * 12; c.strokeStyle = `rgba(106,56,24,${0.05 + R() * 0.15})`; c.lineWidth = 0.6 + R() * 1.6; c.beginPath(); c.moveTo(x, v); c.bezierCurveTo(x + l * 0.3, v + b, x + l * 0.7, v - b, x + l, v + b / 2); c.stroke(); }
         if (R() < 0.3) { const kx = x + l * (0.2 + R() * 0.6), ky = y + t * (0.3 + R() * 0.4); for (let j = 4; j; j--) { c.strokeStyle = "rgba(98,50,22,.28)"; c.lineWidth = 1.2; c.beginPath(); c.ellipse(kx, ky, j * 5, j * 2.4, 0, 0, 7); c.stroke(); } }
-        c.fillStyle = "rgba(255,232,196,.22)"; c.fillRect(x, y, l, 2); c.fillStyle = "rgba(70,34,14,.62)"; c.fillRect(x, y + t - 2, l, 2); c.fillRect(x + l - 2, y, 2, t); c.restore();
+        c.fillStyle = "rgba(255,232,196,.22)"; c.fillRect(x, y, l, 2); c.fillStyle = "rgba(84,42,18,.42)"; c.fillRect(x, y + t - 2, l, 2); c.fillRect(x + l - 2, y, 2, t); c.restore();
       }
     }, (HALF * 2 + 6) / 4, (deep + 2.6) / 2.1);
     add(new T.BoxGeometry(HALF * 2 + 6, 0.25, deep + 2.6), mat(0xffffff, { map: boards, roughness: 0.5 }), 0, -0.125, (BACK + LONG) / 2 + 1.2);
@@ -79,11 +79,15 @@ export function decorate(T, k) {
       for (let i = 0; i < n; i++) { const px = (i + 0.5 - n / 2) * each; soft(each - 0.14, 0.6, 0.05, 0.022, cream, px, 0.58, 0.045, g); soft(each - 0.27, 0.47, 0.05, 0.022, cream, px, 0.58, 0.066, g); }
       soft(w, 0.07, 0.13, 0.03, oakH, 0, 1.03, 0.06, g); soft(w, 0.035, 0.09, 0.015, oakH, 0, 0.978, 0.045, g); soft(w, 0.2, 0.09, 0.025, nutH, 0, 0.1, 0.045, g); soft(w, 0.05, 0.12, 0.022, nutH, 0, 0.025, 0.06, g);
     };
-    rail(HALF * 2, 0, BACK, 0); rail(deep, -HALF, (BACK + LONG) / 2, Math.PI / 2); rail(deep, HALF, (BACK + LONG) / 2, -Math.PI / 2);
+    rail(HALF * 2, 0, BACK, 0); for (const s of [-1, 1]) rail(11 - BACK, s * HALF, (BACK + 11) / 2, -s * Math.PI / 2);      // as far as anyone can turn to look
     // soft shade where surfaces meet
     const dim = new T.MeshBasicMaterial({ color: 0x3a1c0a, transparent: true, depthWrite: false, map: paint(4, 64, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, "rgba(255,255,255,.42)"); g.addColorStop(0.35, "rgba(255,255,255,.13)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, w, h); }) });
     const shade = (w, d, x, y, z, rx, rz = 0) => { const m = add(new T.PlaneGeometry(w, d), dim, x, y, z, still, false); m.rotation.set(rx, 0, rz); };
     shade(HALF * 2, 0.7, 0, 0.004, BACK + 0.44, -Math.PI / 2); shade(deep, 0.6, -HALF + 0.38, 0.005, (BACK + LONG) / 2, -Math.PI / 2, Math.PI / 2); shade(deep, 0.6, HALF - 0.38, 0.005, (BACK + LONG) / 2, -Math.PI / 2, -Math.PI / 2);
+    shade(HALF * 2, 1.5, 0, TALL - 0.75, BACK + 0.005, 0);
+    // and under everything that stands on the floor
+    const pool = new T.MeshBasicMaterial({ color: 0x2e1407, transparent: true, depthWrite: false, map: paint(64, 64, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, "rgba(255,255,255,.62)"); g.addColorStop(0.55, "rgba(255,255,255,.46)"); g.addColorStop(0.8, "rgba(255,255,255,.14)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, w, w); }) });
+    for (const [x, z, w, d] of [...k.stood, [FOOD[0], FOOD[1], 0.86, 0.78], [WATER[0], WATER[1], 0.86, 0.78], [BED[0], BED[1] + 0.03, 2.75, 1.95], [2.72, BACK + 0.45, 3.5, 1.35], [5.08, -1.72, 2.3, 1.6], [...k.rug, 7, 2.85]]) add(new T.PlaneGeometry(w, d), pool, x, 0.008, z, still, false).rotation.x = -Math.PI / 2;
     shade(TALL, 0.5, -HALF + 0.25, TALL / 2, BACK + 0.004, 0, Math.PI / 2); shade(TALL, 0.5, HALF - 0.25, TALL / 2, BACK + 0.004, 0, -Math.PI / 2);
   }
 
@@ -232,25 +236,25 @@ export function decorate(T, k) {
   /* ---------- cat tree: the platforms are the treeLow and treeHigh perches in LAYOUT ---------- */
   {
     const { treeLow: low, treeHigh: high } = k.perches, g = new T.Group(); still.add(g);
-    const plush = mat(0xefe0c2, { roughness: 1 }), under = mat(0x8f5a35, { map: grainH, roughness: 0.6 });
-    const coil = paint(64, 128, (c, w, h) => { c.fillStyle = "#d9b981"; c.fillRect(0, 0, w, h); for (let y = -16; y < h + 16; y += 16) { const f = c.createLinearGradient(0, y, 0, y + 16); f.addColorStop(0, "rgba(92,52,18,.75)"); f.addColorStop(0.35, "rgba(255,240,205,.35)"); f.addColorStop(0.7, "rgba(150,98,46,.1)"); f.addColorStop(1, "rgba(92,52,18,.75)"); c.fillStyle = f; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y - 4); c.lineTo(w, y + 12); c.lineTo(0, y + 16); c.fill(); for (let x = 2; x < w; x += 8) { c.strokeStyle = "rgba(112,68,28,.35)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y + 14); c.lineTo(x + 6, y + 1); c.stroke(); } } }, 1, 1);
+    const plush = mat(0xefe0c2, { roughness: 1 }), cover = mat(0x3f8a83, { roughness: 1 });
+    const coil = paint(64, 128, (c, w, h) => { c.fillStyle = "#d9b981"; c.fillRect(0, 0, w, h); for (let y = -16; y < h + 16; y += 16) { const f = c.createLinearGradient(0, y, 0, y + 16); f.addColorStop(0, "rgba(92,52,18,.75)"); f.addColorStop(0.35, "rgba(255,240,205,.35)"); f.addColorStop(0.7, "rgba(150,98,46,.1)"); f.addColorStop(1, "rgba(92,52,18,.75)"); c.fillStyle = f; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y - 4); c.lineTo(w, y + 12); c.lineTo(0, y + 16); c.fill(); for (let x = 2; x < w; x += 8) { c.strokeStyle = "rgba(112,68,28,.35)"; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y + 14); c.lineTo(x + 6, y + 1); c.stroke(); } } }, 1, 1), wrap = mat(0xffffff, { map: coil, roughness: 1 });
     // A post wrapped in rope, from one height to another.
     const post = (x, z, from, to, r = 0.095) => {
-      const t = coil.clone(); t.repeat.set(4, (to - from) / 0.42); t.needsUpdate = true;
-      add(new T.CylinderGeometry(r, r, to - from, 24), mat(0xffffff, { map: t, roughness: 1 }), x, (from + to) / 2, z, g);
+      const c = new T.CylinderGeometry(r, r, to - from, 24, 1, true), uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 4, uv.getY(i) * (to - from) / 0.42);
+      add(c, wrap, x, (from + to) / 2, z, g);
       for (const y of [from + 0.035, to - 0.035]) add(new T.CylinderGeometry(r + 0.018, r + 0.018, 0.07, 24), nutV, x, y, z, g);
     };
     // A platform: a board with a deep cushion whose top is exactly at y, and a low bolster along the back.
-    const platform = (x, y, z, w, d, cover) => {
-      soft(w, 0.06, d, 0.028, under, x, y - 0.17, z, g); soft(w - 0.02, 0.15, d - 0.02, 0.07, cover, x, y - 0.075, z, g);
+    const platform = (x, y, z, w, d) => {
+      soft(w, 0.06, d, 0.028, nutH, x, y - 0.17, z, g); soft(w - 0.02, 0.15, d - 0.02, 0.07, cover, x, y - 0.075, z, g);
       const piping = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([a, b]) => [x + a * (w / 2 - 0.02), z + b * (d / 2 - 0.02)]);
       for (let i = 0; i < 4; i++) { const [a, b] = [piping[i], piping[i + 1]]; add(new T.CylinderGeometry(0.014, 0.014, Math.hypot(b[0] - a[0], b[1] - a[1]) - 0.1, 6), cream, (a[0] + b[0]) / 2, y - 0.075, (a[1] + b[1]) / 2, g, false).rotation.set(i % 2 ? Math.PI / 2 : 0, 0, i % 2 ? 0 : Math.PI / 2); }
     };
     const top = [high.x - 0.02, high.z + 0.02], step = [low.x + 0.04, low.z + 0.02];
-    soft(1.7, 0.09, 1.16, 0.04, under, 5.08, 0.05, -1.75, g); soft(1.62, 0.06, 1.08, 0.03, plush, 5.08, 0.105, -1.75, g);
+    soft(1.7, 0.09, 1.16, 0.04, nutH, 5.08, 0.05, -1.75, g); soft(1.62, 0.06, 1.08, 0.03, plush, 5.08, 0.105, -1.75, g);
     post(top[0] - 0.3, top[1] - 0.12, 0.12, high.y - 0.19, 0.11); post(top[0] + 0.02, top[1] - 0.3, 0.12, high.y - 0.19);
     post(step[0] + 0.24, step[1] + 0.02, 0.12, low.y - 0.19, 0.11); post(step[0] - 0.1, step[1] - 0.3, 0.12, low.y - 0.19);
-    platform(step[0], low.y, step[1], 1.02, 0.96, mat(0x3f8a83, { roughness: 1 })); platform(top[0], high.y, top[1], 1.08, 0.98, mat(0x3f8a83, { roughness: 1 }));
+    platform(step[0], low.y, step[1], 1.02, 0.96); platform(top[0], high.y, top[1], 1.08, 0.98);
   }
 
   /* ---------- pet bed and bowls ---------- */
@@ -285,12 +289,12 @@ export function decorate(T, k) {
       const a = i * 2.4 + 0.5, f = new T.Group(); f.position.set(PLANT.x + Math.cos(a) * 0.3, PLANT.y + 0.68 + (i % 4) * 0.13, PLANT.z + 0.16 + Math.abs(Math.sin(a)) * 0.22); f.rotation.set(-0.25, Math.cos(a) * 0.6, i); seasonal.flowers.add(f);
       for (let n = 0; n < 6; n++) { const q = add(new T.SphereGeometry(0.042, 10, 7), petals[i % 3], Math.cos(n * TAU / 6) * 0.05, Math.sin(n * TAU / 6) * 0.05, 0, f); q.scale.set(1.15, 0.72, 0.3); q.rotation.z = n * TAU / 6; } add(new T.SphereGeometry(0.024, 10, 8), heart, 0, 0, 0.014, f);
     }
-    [[-3.6, -0.6], [-2.9, 0.2], [-1.5, 1.55], [-3.9, 0.7], [0.9, 1.75], [3.7, -0.9], [-0.6, -1.7]].forEach(([x, z], i) => { const c = [[0xb23c22, 0xd8622f], [0xd08a24, 0xefbf4a], [0xb8611f, 0xe08a35]][i % 3], l = add(leaf(0.32, 0.2, 0.9, ...c), leafy, x, 0.09, z, seasonal.leaves); l.rotation.set(0.1, i * 1.3, 0.12); });
+    [[-3.6, -0.6], [-2.9, 0.2], [-1.5, 1.55], [-3.3, 1.35], [0.9, 1.75], [3.7, -0.9], [-0.6, -1.7]].forEach(([x, z], i) => { const c = [[0xb23c22, 0xd8622f], [0xd08a24, 0xefbf4a], [0xb8611f, 0xe08a35]][i % 3], l = add(leaf(0.32, 0.2, 0.9, ...c), leafy, x, 0.09, z, seasonal.leaves); l.rotation.set(0.1, i * 1.3, 0.12); });
     const px = 0.72, pz = -1.85, skin = mat(0xe07c28, { roughness: 0.55 }), g = new T.SphereGeometry(0.31, 64, 24), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = 1 - 0.1 * Math.abs(Math.cos(a * 5)) ** 3, dip = Math.exp(-((Math.hypot(x, z) / 0.1) ** 2)); p.setXYZ(i, x * r, y * 0.78 - Math.sign(y) * dip * 0.05, z * r); }
     g.computeVertexNormals(); add(g, skin, px, 0.23, pz, seasonal.halloween); tube([V(px, 0.42, pz), V(px + 0.01, 0.5, pz), V(px + 0.06, 0.57, pz)], 0.028, mat(0x6d7f3a), seasonal.halloween);
   }
-  return { lampShade, picture, seasonal, bulbs, leaf, leafy, finds: finds() };
+  return { lampShade, picture, ceiling, seasonal, bulbs, leaf, leafy, finds: finds() };
 
   /* ---------- the scrapbook finds: each function builds one, standing on y = 0 and about 0.25 tall ---------- */
   function finds() {
