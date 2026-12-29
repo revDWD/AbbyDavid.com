@@ -119,7 +119,7 @@
 .curtain.r { left: 30.5%; border-radius: 0 0 0 40%; }
 
 /* ---- furniture ---- */
-.frame { left: 41%; top: 13%; width: 11%; aspect-ratio: 4 / 5; border: 3px solid var(--frame); background: #f3e9d2 center / 82% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-30 0 60 90' fill='none' stroke='%232a2622' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M-8 28Q-18 20-16 8M8 28Q18 20 16 8'/%3E%3Cellipse cx='0' cy='26' rx='7' ry='6' fill='%23f3e9d2'/%3E%3Cpath d='M-10 33Q0 30 10 33L12 46Q0 50-12 46Z' fill='%235b7d3a'/%3E%3Cpath d='M-13 50Q0 54 13 50C18 66 14 78 0 86C-14 78-18 66-13 50Z' fill='%235b7d3a'/%3E%3Cpath d='M0 52V84M-18 40L-26 46M18 40L26 46M-15 58L-26 64M15 58L26 64'/%3E%3C/svg%3E");
+.frame { left: 41%; top: 13%; width: 11%; aspect-ratio: 4 / 5; border: 3px solid #b98534; background: center / cover no-repeat url("/assets/pets/room/portrait.jpg");
   box-shadow: 0 0 0 1px var(--ink), 2px 3px 0 rgba(40, 20, 10, 0.25); }
 
 .shelf { left: 62%; top: 22%; width: 31%; height: 28%; }
