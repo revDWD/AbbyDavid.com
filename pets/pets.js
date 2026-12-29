@@ -114,6 +114,20 @@
   var pets = [], sel = null;
   // What the 3D camera should show: mode "room" (all of it), "pet" (close on focus.pet), "play" (the open rug) or "food" (the bowls).
   var focus = { mode: "room", pet: null };
+  var touchedAt = 0, CALM = 14000;          // when the visitor last did something, and how long until the camera steps back
+  function lookAt(mode, p) {
+    focus.mode = mode; focus.pet = mode === "room" ? null : p || sel; touchedAt = Date.now();
+    var out = $("whole"), had = document.activeElement === out;
+    room.dataset.focus = mode; out.hidden = mode === "room";
+    if (had && out.hidden) { var chip = document.querySelector('#chips [aria-pressed="true"]'); if (chip) chip.focus({ preventScroll: true }); }
+  }
+  // Steps back by itself once nothing has happened for a while.
+  function calmDown() {
+    var now = Date.now();
+    if (paused || focus.mode === "room") return;
+    if (tool || grab || stroke || ballUser || (focus.pet && focus.pet.busy) || pets.some(function (p) { return p.busy && p.meal; })) touchedAt = Math.max(touchedAt, now - CALM + 6000);
+    else if (now - touchedAt > CALM) lookAt("room");
+  }
 
   function measure() {
     W = stage.clientWidth; H = stage.clientHeight;
@@ -328,7 +342,7 @@
       b.setAttribute("aria-pressed", "false");
       b.innerHTML = '<span class="px ' + def.id + '" data-pose="stand" aria-hidden="true"></span><span></span>';
       b.lastChild.textContent = def.name;
-      b.addEventListener("click", function () { select(def.id); });
+      b.addEventListener("click", function () { choose(def.id); });
       box.appendChild(b);
     });
   }
@@ -337,6 +351,11 @@
     for (var i = 0; i < MAX_HEARTS; i++) html += HEART.replace("HC", i < a ? "heart on" : "heart");
     $("hearts").innerHTML = html;
     $("hearts").setAttribute("aria-label", sel.def.name + " happiness: " + a + " of " + MAX_HEARTS);
+  }
+  // Chosen by the visitor: the camera goes to the pet, unless something is in hand.
+  function choose(id) {
+    select(id);
+    if (!tool) lookAt("pet", sel);
   }
   function select(id) {
     sel = byId(id);
@@ -469,6 +488,7 @@
     if (kind === "wand") startHunt(chosen);
     else pets.forEach(function (p) { if (!p.busy && !p.asleep && (kind === "scoop" || kind === "ball")) perk(p); });
     restTool();
+    lookAt(GOES[kind] ? "food" : "play", chosen);
     return true;
   }
   // Anything left hanging in the air goes home by itself after a while.
@@ -729,6 +749,7 @@
     var s = stroke, p = s && s.p; stroke = null;
     if (!p) return;
     p.hand = null;
+    if (!tool) lookAt("pet", p);            // not before: the pet must stay under the hand
     if (p.token !== s.tk) return;
     if (p.asleep) { p.busy = p.stroked = false; p.nextAt = Date.now() + rand(20000, 50000); return; }
     setTimeout(function () { release(p, s.tk, p.pose === "roll" || p.pose === "lie" ? "lie" : "sit"); }, 1500);
@@ -737,7 +758,7 @@
   /* ---- the buttons: the same things, without dragging ---- */
   function actPet(p) {
     var tk = engage(p), s = freeSpot(p, 10) || SPOTS.front;
-    respond(p, "pet");
+    respond(p, "pet"); if (!tool) lookAt("pet", p);
     var spot = spotTaken(p, "front") ? s : SPOTS.front;
     makeRoom(p, spot.fx, spot.ft);
     walkTo(p, spot.fx, spot.ft, function () {
@@ -857,6 +878,7 @@
       else if (tool) $("say").textContent = HINTS[tool.kind];
     } else if (g.kind === "held") useTool(hit, g.moved);
     else if (!g.moved && TAPS[g.hit.thing]) TAPS[g.hit.thing]();
+    else if (!g.moved && !g.hit.thing) lookAt("room");
     grab = null;
   }
   function handOff(e) {
@@ -880,7 +902,7 @@
   var TAPS = {
     pet: function (p) {
       var now = Date.now();
-      if (p !== sel) select(p.def.id);
+      if (p !== sel || focus.mode === "room") choose(p.def.id);
       else if (!p.busy) ACTS.pet(p);
       p.taps = p.taps.filter(function (x) { return now - x < 3000; }); p.taps.push(now);
       if (p.taps.length >= 5 && !reduce) { p.taps = []; spin(p); }
@@ -1067,7 +1089,13 @@
     window.addEventListener("pointercancel", handOff);
     // On touch screens the page still scrolls from the room, except while a finger has hold of something.
     stage.addEventListener("touchstart", function (e) { if (grab && grab.kind !== "look" && e.cancelable) e.preventDefault(); }, { passive: false });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && tool && !tool.pourAt) goHome(); });
+    document.addEventListener("keydown", function (e) {
+      touchedAt = Date.now();
+      if (e.key !== "Escape") return;
+      if (tool) { if (!tool.pourAt) goHome(); } else lookAt("room");
+    });
+    stage.addEventListener("pointermove", function () { touchedAt = Date.now(); });
+    $("whole").addEventListener("click", function () { if (tool) goHome(); lookAt("room"); });
     $("actions").addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (b && ACTS[b.dataset.act]) ACTS[b.dataset.act](sel);
     });
@@ -1086,7 +1114,7 @@
       if (reduce) { dropTool(); pets.forEach(function (p) { if (p.moving) { stop(p); putAway(p); p.token++; p.busy = false; setPose(p, "sit"); } }); }
     });
 
-    setInterval(tick, 1500);
+    setInterval(tick, 1500); setInterval(calmDown, 500);
     setInterval(applyRoom, 60000);
     loadWeather();
     open3d();
