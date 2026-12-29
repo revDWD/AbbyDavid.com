@@ -446,6 +446,7 @@ export async function start(api) {
 
   return {
     refresh, finds: showFinds, probe, look,
+    touch: (p, part) => { const a = actors.find(a => a.p === p), v = new T.Vector3(); a.touch[part === "back" ? 0 : 1].getWorldPosition(v); v.y += part === "chin" ? -0.2 : 0.3; v.z += 0.2; return v; },   // where a hand on that part would be
     lampLit: () => lampLevel > 0.5,
     bird: () => { birdAt = performance.now(); if (api.reduce()) { birdAt -= 1200; drawOutside(performance.now()); setTimeout(() => { birdAt = -1e9; drawOutside(performance.now()); }, 1400); } },
     leaf: () => drop("leaf", PLANT.x - 0.1, PLANT.y + 0.7, PLANT.z + 0.55, 0),

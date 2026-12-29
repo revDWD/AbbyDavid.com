@@ -46,7 +46,7 @@
     rug:    { fx: 0.48, ft: 0.55, pose: "sit" },
     bed:    { fx: 0.80, ft: 0.76, pose: "lie" },
     bowls:  { fx: 0.27, ft: 0.8,  pose: "stand", dir: -1 },
-    front:  { fx: 0.42, ft: 0.86,  pose: "stand" }
+    front:  { fx: 0.47, ft: 0.88,  pose: "stand" }
   };
   // Places cats can jump up to in the 3D room, and where on the floor they jump from.
   var PERCHES = {
@@ -255,7 +255,7 @@
     var movers = pets.filter(function (o) { return o.moving; }).length;
     var table = [["nothing", 3], ["sit", 2], ["lie", night ? 3 : 2], ["sleep", night ? 4 : 1], ["look", 2],
                  ["wander", night ? 1.5 : 3], ["window", 1.5], ["sniff", 1.5], ["buddy", 1.5],
-                 ["snack", bowl.food > 0 ? 4 : 0], ["drink", 0.6],
+                 ["snack", helpings() > 0 ? 4 : 0], ["drink", 0.6],
                  ["perch", view && p.def.species === "cat" ? 2 : 0]];
     var total = table.reduce(function (a, r) { return a + r[1]; }, 0), roll = Math.random() * total, act = "nothing";
     for (var i = 0; i < table.length; i++) { roll -= table[i][1]; if (roll <= 0) { act = table[i][0]; break; } }
@@ -282,7 +282,7 @@
       });
     } else if (act === "perch") jumpUp(p, pick(["sill", "cabinet"]));
     else if (act === "buddy") buddy(p);
-    else if (act === "snack") { if (seatFree("food", 0)) meal(p, "food", 0); }
+    else if (act === "snack") { if (helpings() > 0 && seatFree("food", 0)) meal(p, "food", 0); }
     else if (act === "drink") { if (seatFree("water", 0)) meal(p, "water", 0); }
   }
 
@@ -470,7 +470,8 @@
     tool = null; drawHeld(); setButtons();
   }
   function goHome() {
-    if (!tool || tool.leaving) return;
+    if (!tool || tool.leaving || tool.pourAt) return;
+    autoTimers.forEach(clearTimeout); autoTimers = [];
     var t = tool, home = PLACES[HOME[t.kind]];
     if (t.kind === "wand") endHunt();
     t.leaving = true; clearTimeout(toolTimer);
@@ -487,13 +488,15 @@
   /* ---- food and water ---- */
   function pour(done) {
     var t = tool, to = PLACES[GOES[t.kind]], food = t.kind === "scoop";
-    if (t.pourAt || t.spent) return;
+    if (t.pouring || t.leaving) return;
+    t.pouring = true;                       // from here on nothing but Escape can change its mind, and only until it tips
     clearTimeout(toolTimer);
     moveTool(to.fx + (food ? 0.02 : 0.085), to.ft, food ? 0.16 : 0.4, 200);
     setTimeout(function () {
-      if (tool !== t) return;
+      if (tool !== t || t.leaving) return;
       t.pourAt = performance.now(); drawHeld();
       setTimeout(function () {
+        if (tool !== t) return;
         if (food) bowl.food = Math.min(4, bowl.food + 2); else bowl.water = 1;
         showBowls();
       }, reduce ? 0 : POUR * 0.5);
@@ -520,12 +523,13 @@
   }
   function moveOn(p) { var s = freeSpot(p, 14); walkTo(p, s.fx, s.ft, function () { settle(p); }); }
   function seatFree(kind, i) { return !pets.some(function (p) { return p.meal === kind && p.seat === i; }); }
+  // Food in the bowl that isn't already some pet's.
+  function helpings() { return bowl.food - pets.filter(function (p) { return p.meal === "food"; }).length; }
   function serve() {
-    var eating = pets.filter(function (p) { return p.meal === "food"; }).length;
     for (var i = 0; i < SEATS.food.length; i++) {
       while (queue.length && (queue[0].meal || queue[0].stroked || queue[0].hunt || queue[0].asleep)) queue.shift();
-      if (!queue.length || bowl.food - eating <= 0) return;
-      if (seatFree("food", i)) { eating++; meal(queue.shift(), "food", i, true); }
+      if (!queue.length || helpings() <= 0) return;
+      if (seatFree("food", i)) meal(queue.shift(), "food", i, true);
     }
   }
   function sip(p) { if (seatFree("water", 0)) { $("say").textContent = p.def.name + " comes over for a drink."; meal(p, "water", 0, true); } }
@@ -569,7 +573,7 @@
   function freeBall() {                     // whoever has the ball gives it up
     var p = ballUser; if (!p) return;
     if (ballAt.carry) { syncPos(p); ballAt.to = { fx: p.fx, ft: p.ft }; ballAt.carry = null; }
-    ballUser = null; stop(p); release(p, p.token);
+    ballUser = null; stop(p); release(p, ++p.token);
   }
   function throwBall(to, chosen) {
     var n = toolNow();
@@ -730,9 +734,24 @@
     makeRoom(p, spot.fx, spot.ft);
     walkTo(p, spot.fx, spot.ft, function () {
       if (p.token !== tk) return;
-      hop(p, 1100); heartFx(p, 3); cheer(p, "pet");
-      setTimeout(function () { release(p, tk); }, 2600);
+      strokeFor(p, tk, pick([["head", "chin", "back"], ["back", "head"], ["chin", "rest", "roll"], ["rest", "roll"]]));
     });
+  }
+  // Strokes a pet without a pointer, so the buttons get the same reactions as a hand does.
+  function strokeFor(p, tk, parts) {
+    parts.forEach(function (part, i) {
+      setTimeout(function () {
+        if (p.token !== tk) return;
+        var on = part === "rest" || part === "roll" ? "back" : part;
+        p.stroked = true; p.part = on;
+        setPose(p, part === "rest" ? "lie" : part === "roll" ? "roll" : part === "back" && p.def.species === "cat" ? "arch" : "stand");
+        p.hand = view ? view.touch(p, on) : null;
+        strokeSay(p, part); heartFx(p, 1);
+        if (!i) cheer(p, "pet", $("say").textContent);
+      }, i * 1500);
+    });
+    setTimeout(function () { if (p.token === tk) p.hand = null; }, parts.length * 1500);
+    setTimeout(function () { release(p, tk, p.pose === "roll" ? "lie" : "sit"); }, parts.length * 1500 + 900);
   }
   function actPour(kind) {
     return function (p) {
@@ -776,9 +795,9 @@
     return hit;
   }
   function probe(e) { return view ? view.probe(e) : flatProbe(e); }
-  function aimTool(hit) { if (!tool || tool.leaving || tool.pourAt || tool.mode === "auto") return; moveTool(hit.fx, hit.ft, hit.h, 0); restTool(); }
+  function aimTool(hit) { if (!tool || tool.leaving || tool.pouring || tool.mode === "auto") return; moveTool(hit.fx, hit.ft, hit.h, 0); restTool(); }
   function useTool(hit, dragged) {
-    if (!tool || tool.leaving || tool.pourAt || tool.mode === "auto") return;
+    if (!tool || tool.leaving || tool.pouring || tool.mode === "auto") return;
     var kind = tool.kind, goal = GOES[kind];
     if (goal) {
       if (hit.thing === goal || unitsApart(hit, PLACES[goal]) < 0.5) pour();
@@ -795,10 +814,10 @@
   }
   function handDown(e) {
     if (!e.isPrimary || e.button > 0) return;
-    var hit = probe(e), busy = tool && (tool.mode === "auto" || tool.leaving || tool.pourAt);
+    var hit = probe(e), busy = tool && (tool.mode === "auto" || tool.leaving || tool.pouring);
     grab = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, hit: hit, trail: [], kind: "look" };
     if (tool && !busy) grab.kind = "held";
-    else if (PICK[hit.thing] && !(tool && tool.pourAt)) { if (take(PICK[hit.thing], "tap")) { grab.kind = "take"; setButtons(); } }
+    else if (PICK[hit.thing] && !(tool && tool.pouring)) { if (take(PICK[hit.thing], "tap")) { grab.kind = "take"; setButtons(); } }
     else if (hit.pet) grab.kind = "pet";
     else if (view) view.look();
   }
