@@ -1,5 +1,5 @@
 /* The things in the 3D pets room that can be picked up: the food bin and its scoop, the water jug, and the toy basket
-   with a ball and a feather wand. For room3d.js. `k` is the set of helpers that room3d.js passes in, and `at` says
+   with a ball, a feather wand and a brush. For room3d.js. `k` is the set of helpers that room3d.js passes in, and `at` says
    where each thing stands, as [x, z] in room units. */
 const TAU = Math.PI * 2;
 
@@ -87,6 +87,24 @@ export function things(T, { add, mat, merge, scene, at, FOOD, WATER }) {
   const wandHome = group(0.14, 0.2, 0.02, basket); wandHome.rotation.z = -0.3;
   tube([V(0, 0), V(0, 0.45), V(0.02, 0.86)], 0.016, wood, wandHome); tube([V(0.02, 0.86), V(0.1, 0.84), V(0.13, 0.68)], 0.005, cream, wandHome); { const f = tuft(wandHome); f.position.set(0.13, 0.55, 0); f.scale.setScalar(0.8); f.rotation.z = 0.3; }
 
+  /* A grooming brush: an oval wooden back with soft bristles underneath and a turned handle to the right. */
+  const bristle = mat(0xf3e2bd, { roughness: 0.95 }), bristleTip = mat(0xd9bd86, { roughness: 0.95 }), polished = mat(0xb4743f, { roughness: 0.35 });
+  function makeBrush(parent) {
+    const g = group(0, 0, 0, parent), back = add(new T.SphereGeometry(1, 32, 18), polished, 0, 0.025, 0, g); back.scale.set(0.2, 0.052, 0.135);
+    const rim = add(new T.TorusGeometry(1, 0.075, 8, 40), wood, 0, 0.012, 0, g); rim.rotation.x = Math.PI / 2; rim.scale.set(0.19, 0.127, 0.19);
+    tube([V(0.16, 0.025), V(0.28, 0.038), V(0.42, 0.03)], 0.03, polished, g, 14); add(new T.SphereGeometry(0.043, 14, 10), polished, 0.43, 0.029, 0, g);
+    const band = add(new T.CylinderGeometry(0.036, 0.036, 0.03, 16), brass, 0.2, 0.029, 0, g); band.rotation.z = Math.PI / 2;
+    for (let i = -5; i <= 5; i++) for (let j = -3; j <= 3; j++) {
+      const x = i * 0.032, z = j * 0.033; if ((x / 0.175) ** 2 + (z / 0.112) ** 2 > 1) continue;
+      const h = add(new T.CylinderGeometry(0.011, 0.007, 0.085, 6), (i + j) % 3 ? bristle : bristleTip, x * 1.06, -0.052, z * 1.06, g, false); h.rotation.set(-z * 1.1, 0, x * 0.9);
+    }
+    merge(g); return g;
+  }
+  const brush = makeBrush(scene); brush.visible = false; brush.scale.setScalar(1.1);
+  // At rest it leans on the basket: handle down, bristles toward us.
+  const brushHome = group(-0.66, 0.6, 0.16, basket); brushHome.rotation.set(0, Math.PI / 2 - 0.45, 0);
+  { const b = makeBrush(brushHome); b.rotation.z = -Math.PI / 2 - 0.2; b.position.set(0, 0, 0); b.scale.setScalar(1.3); }
+
   /* ---------- pouring ---------- */
   const crumbs = Array.from({ length: 14 }, (_, i) => { const m = add(new T.IcosahedronGeometry(0.034, 0), bits[i % 2], 0, 0, 0, scene); m.visible = false; return m; });
   const stream = add(new T.CylinderGeometry(0.018, 0.026, 1, 10), mat(0xa9dbe6, { roughness: 0.1, transparent: true, opacity: 0.85 }), 0, 0, 0, scene, false); stream.visible = false;
@@ -100,15 +118,15 @@ export function things(T, { add, mat, merge, scene, at, FOOD, WATER }) {
   const goal = dashes(0.42, 0.018), aim = dashes(0.26, 0.018), arrow = group(); arrow.visible = false;
   for (const [m, r, h, y] of [[ink, 0.13, 0.25, -0.012], [light, 0.1, 0.18, 0]]) { const c = add(new T.LatheGeometry([new T.Vector2(0.0001, -h / 2), new T.Vector2(r, h / 2), new T.Vector2(0.0001, h / 2)], 20), m, 0, y, 0, arrow, false); c.receiveShadow = false; }
 
-  const LIFT = { scoop: 0.42, jug: 0.2, ball: 0.1, wand: 0, treat: 0 }, held = { scoop: scoop.g, jug, ball, wand, treat }, last = V(0, 0), swing = { x: 0, z: 0 };
+  const LIFT = { scoop: 0.42, jug: 0.2, ball: 0.1, wand: 0, treat: 0, brush: 0.04 }, held = { scoop: scoop.g, jug, ball, wand, treat, brush }, last = V(0, 0), swing = { x: 0, z: 0 };
   let open = 0, level = -1, shownKind = "";
   /* tool: what is in hand, { kind, x, y, z, pour (0 to 1 while pouring, else -1) }, or null.
      Returns where the held thing is, for the pets to look at. */
   function update({ tool, bowl, drinking, ballOut, dt, now, calm }) {
     const kind = tool ? tool.kind : "", ease = calm ? 1 : 1 - Math.exp(-dt * 9);
     open += ((kind === "scoop" || kind === "treat" ? 1 : 0) - open) * ease; lid.rotation.x = -1.75 * open;
-    for (const n of ["scoop", "jug", "wand", "treat"]) held[n].visible = kind === n;
-    scoopHome.g.visible = kind !== "scoop"; jugHome.visible = kind !== "jug"; wandHome.visible = kind !== "wand"; ballHome.visible = !ballOut && kind !== "ball";
+    for (const n of ["scoop", "jug", "wand", "treat", "brush"]) held[n].visible = kind === n;
+    scoopHome.g.visible = kind !== "scoop"; jugHome.visible = kind !== "jug"; wandHome.visible = kind !== "wand"; brushHome.visible = kind !== "brush"; ballHome.visible = !ballOut && kind !== "ball";
     piles.forEach((g, i) => { g.visible = bowl.food > i; });
     if (level < 0 || calm) level = bowl.water; level += (bowl.water - level) * ease * 0.35; water.position.y = 0.13 + level * 0.052; water.scale.set(0.93 + level * 0.07, 1, 0.93 + level * 0.07);
     const pour = tool ? tool.pour : -1, stirred = !calm && (drinking || (kind === "jug" && pour > 0.2 && pour < 1));
@@ -124,6 +142,7 @@ export function things(T, { add, mat, merge, scene, at, FOOD, WATER }) {
     const tip = pour < 0 ? 0 : Math.min(1, pour * 4) * Math.min(1, (1 - pour) * 6);
     if (kind === "scoop") { g.rotation.set(0, -0.25, tip * 1.9); scoop.full.visible = pour < 0.55 && !tool.spent; scoop.full.scale.setScalar(pour < 0.2 ? 1 : Math.max(0.01, 1 - (pour - 0.2) * 2.6)); }
     if (kind === "jug") g.rotation.set(0, -0.15, tip * 1.15);
+    if (kind === "brush") g.rotation.set(0.12, -0.25, 0.06);
     if (kind === "wand") {                                            // the feathers trail behind as the wand moves
       if (shownKind !== kind) last.copy(g.position);
       const s = calm ? 0 : 1, vx = (g.position.x - last.x) / Math.max(dt, 0.016), vz = (g.position.z - last.z) / Math.max(dt, 0.016), slow = 1 - Math.exp(-dt * 8);

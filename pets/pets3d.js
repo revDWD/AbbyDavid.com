@@ -71,6 +71,47 @@ const tabby = ({ base, warm, dark, pale, warmth, bands, strength }) => {
   };
 };
 
+/* ---------- the golden coat ----------
+   Each point's own colour decides how deep or pale its gold is, so the markings still show. */
+const GOLDS = [[0, rgb(0x4a2a05)], [0.3, rgb(0x7d4f0a)], [0.62, rgb(0xbd851c)], [1, rgb(0xeac35a)]];
+function gilded(color, keep) {
+  const out = color.slice();
+  for (let i = 0; i < color.length; i += 3) {
+    if (keep.has(i / 3)) continue;
+    const t = 0.3 + 0.7 * clamp((Math.pow(0.21 * color[i] + 0.72 * color[i + 1] + 0.07 * color[i + 2], 0.42) - 0.48) * 1.2 + 0.52, 0, 1), k = GOLDS.findIndex(g => g[0] >= t) || 1, a = GOLDS[k - 1], b = GOLDS[k];
+    const c = blend(a[1], b[1], (t - a[0]) / (b[0] - a[0])); out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2];
+  }
+  return out;
+}
+/* Teaches a coat's material to turn to gold. There is nothing for metal to reflect here, so the shine is made up:
+   a bright band where it would catch the ceiling, a pale rim, and now and then a slow glint.
+   Returns { gold (0 to 1, sweeping from nose to tail), time (s, or below 0 for no glint), light (how lit the room is) }. */
+export function goldSkin(material) {
+  const u = { gold: { value: 0 }, time: { value: -1 }, light: { value: 1 } };
+  material.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uGold: u.gold, uTime: u.time, uLight: u.light });
+    sh.vertexShader = "attribute vec3 gild;\nvarying vec3 vGild;\nvarying vec3 vRest;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvGild = gild; vRest = position;");
+    sh.fragmentShader = "varying vec3 vGild;\nvarying vec3 vRest;\nuniform float uGold;\nuniform float uTime;\nuniform float uLight;\n" + sh.fragmentShader
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        float front = mix(1.25, -1.7, uGold), gold = uGold <= 0.0 ? 0.0 : smoothstep(front - 0.12, front + 0.12, vRest.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vGild, gold);`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.3, gold);")
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0.72, gold);")
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        if (gold > 0.0) {
+          vec3 eyeward = normalize(vViewPosition), mirror = reflect(-eyeward, normal);
+          float high = smoothstep(-0.25, 0.85, mirror.y), band = pow(max(0.0, 1.0 - abs(mirror.y - 0.42) * 2.6), 2.0), low = max(0.0, 1.0 - abs(mirror.y + 0.45) * 3.0), side = pow(max(0.0, 1.0 - abs(mirror.x + 0.55) * 2.2), 2.0), rim = pow(1.0 - clamp(dot(normal, eyeward), 0.0, 1.0), 3.0);
+          float along = vRest.x + vRest.y * 0.6, at = uTime < 0.0 ? 9.0 : fract(uTime / 7.0) * 8.0 - 2.0;
+          // what a gold thing would mirror: a dim floor, a warm glow off the rug, a bright window to one side
+          vec3 shine = vGild * (0.02 + 0.16 * high * high + 0.55 * band + 0.22 * low + 0.35 * side) + vec3(1.0, 0.78, 0.38) * (0.22 * rim + 0.14 * band * side) * (0.2 + vGild.r);
+          shine += vec3(1.0, 0.9, 0.6) * 0.55 * exp(-pow((along - at) * 7.0, 2.0));
+          float edge = uGold < 1.0 ? exp(-pow((vRest.x - front) * 6.0, 2.0)) : 0.0;
+          totalEmissiveRadiance += (shine * gold + vec3(1.0, 0.75, 0.25) * edge * 0.8) * uLight;
+        }`);
+  };
+  return u;
+}
+
 /* ---------- measurements ---------- */
 export const PETS = {
   jack: {
@@ -219,7 +260,7 @@ function cutMouth(g, lip, corner, end) {
   lower.forEach(jawed);
   // The lining: a dark cone behind each lip, joined across the back.
   const dark = rgb(0x6b2f33), deep = rgb(0x2c1013), y = lip(corner, 0);
-  const point = (from, c, x, py, z) => { const n = pos.length / 3; if (from >= 0) { copy(from, from, 0); color.splice(n * 3, 3, ...c); } else { pos.push(x, py, z); normal.push(1, 0, 0); color.push(...c); bones.push(INDEX.head, 0, 0, 0); weights.push(1, 0, 0, 0); } return n; };
+  const point = (from, c, x, py, z) => { const n = pos.length / 3; g.keep.add(n); if (from >= 0) { copy(from, from, 0); color.splice(n * 3, 3, ...c); } else { pos.push(x, py, z); normal.push(1, 0, 0); color.push(...c); bones.push(INDEX.head, 0, 0, 0); weights.push(1, 0, 0, 0); } return n; };
   rims.forEach((list, k) => {
     const tip = point(-1, deep, corner - 0.02, y + (k ? -0.035 : 0.04), 0), twin = new Map(), v = i => { if (!twin.has(i)) { const n = point(i, dark); normal.splice(n * 3, 3, 0.3, k ? 0.95 : -0.95, 0); twin.set(i, n); } return twin.get(i); };
     let l = -1, r = -1; for (const e of list) for (const i of e) { if (l < 0 || pos[i * 3 + 2] < pos[l * 3 + 2]) l = i; if (r < 0 || pos[i * 3 + 2] > pos[r * 3 + 2]) r = i; }
@@ -242,17 +283,18 @@ export function buildPet(T, id, step = 0.026) {
   // The mouth: a line round the muzzle, dipping either side of the middle on the cats.
   const tip = HEAD[0] + R * 0.62 + m.long, corner = cat ? tip - m.from * 0.32 : tip - m.long * 0.62, low = HEAD[1] - m.low - m.to * (cat ? 0.17 : 0.2);
   const lip = (x, z) => low + (cat ? 0.012 * Math.max(0, 1 - Math.abs(z) / 0.02) + 0.16 * Math.max(0, Math.abs(z) - 0.03) : 0.1 * (tip - x));
+  g.keep = new Set();
   cutMouth(g, lip, corner, tip + m.to); at.jaw = new T.Vector3(cat ? HEAD[0] + R * 0.45 : HEAD[0] + R * 0.6, low + 0.005, 0); at.tongue = new T.Vector3(corner, low - 0.01, 0);
   // Out from inside the muzzle to its surface, in direction a, at the height of the mouth line.
   const onLip = a => { let l = 0, h = 0.4; const c = Math.cos(a), s = Math.sin(a), x = corner - 0.02; for (let i = 0; i < 16; i++) { const v = (l + h) / 2; if (g.field(x + c * v, lip(x + c * v, s * v), s * v) < 0) l = v; else h = v; } return new T.Vector3(x + c * l, lip(x + c * l, s * l), s * l); };
-  const line = (points, r, c) => { const t = new T.TubeGeometry(new T.CatmullRomCurve3(points), points.length * 2, r, 5); append(t, plain(t, rgb(c)), INDEX.head); };
+  const line = (points, r, c) => { const t = new T.TubeGeometry(new T.CatmullRomCurve3(points), points.length * 2, r, 5); append(t, plain(t, rgb(c)), INDEX.head, true); };
   if (cat) line([-0.46, -0.36, -0.26, -0.17, -0.09, 0, 0.09, 0.17, 0.26, 0.36, 0.46].map(onLip), 0.0038, 0x5a3a30);
   else line([-0.42, -0.34, -0.25, -0.15, 0, 0.15, 0.25, 0.34, 0.42].map(onLip), 0.004, 0x0f0e10);
   { // tongue, and two small teeth
     const long = tip + m.to - corner - 0.03, ball = new T.SphereGeometry(1, 14, 10), p = ball.attributes.position, wide = cat ? 0.026 : 0.03;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, corner + (x + 1) / 2 * long, low + 0.004 + y * 0.009 - (y > 0 ? 0.005 * Math.exp(-z * z * 30) : 0), z * wide * (0.75 + 0.25 * x)); }
-    ball.computeVertexNormals(); append(ball, plain(ball, rgb(0xd97b7e)), INDEX.tongue);
-    for (const s of [-1, 1]) { const t = new T.CylinderGeometry(0.0065, 0.001, 0.03, 7); t.translate(tip + m.to * 0.52, low - 0.006, s * m.to * (cat ? 0.42 : 0.5)); append(t, plain(t, rgb(0xf4ecdc)), INDEX.head); }
+    ball.computeVertexNormals(); append(ball, plain(ball, rgb(0xd97b7e)), INDEX.tongue, true);
+    for (const s of [-1, 1]) { const t = new T.CylinderGeometry(0.0065, 0.001, 0.03, 7); t.translate(tip + m.to * 0.52, low - 0.006, s * m.to * (cat ? 0.42 : 0.5)); append(t, plain(t, rgb(0xf4ecdc)), INDEX.head, true); }
   }
   // Ears: a squashed ball pulled into shape, cupped forward, pink or dark inside, thin at the rim.
   for (const [k, s] of [["-", -1], ["+", 1]]) {
@@ -272,7 +314,7 @@ export function buildPet(T, id, step = 0.026) {
     const ball = new T.SphereGeometry(d.nose.r, 18, 14), p = ball.attributes.position, c = rgb(d.nose.color), r = d.nose.r;
     if (cat) for (let i = 0; i < p.count; i++) { const y = p.getY(i) / r; p.setXYZ(i, p.getX(i) * 0.55, y * r * 0.72, p.getZ(i) * (0.78 + 0.42 * y)); } else ball.scale(0.8, 0.8, 1.15);
     ball.computeVertexNormals(); ball.rotateZ(cat ? 0.35 : 0);
-    ball.translate(tip + m.to * (cat ? 0.86 : 0.82), HEAD[1] - m.low + m.to * 0.42, 0); append(ball, plain(ball, c), INDEX.head);
+    ball.translate(tip + m.to * (cat ? 0.86 : 0.82), HEAD[1] - m.low + m.to * 0.42, 0); append(ball, plain(ball, c), INDEX.head, true);
     if (cat) { const y = HEAD[1] - m.low + m.to * 0.42 - r * 0.5; line([0, 0.5, 1].map(t => { const q = mix(y, lip(9, 0), t); let l = tip, h = tip + 0.3; for (let i = 0; i < 14; i++) { const v = (l + h) / 2; if (g.field(v, q, 0) < 0) l = v; else h = v; } return new T.Vector3(l, q, 0); }), 0.0034, 0x5a3a30); }
     // whiskers: too fine to see across the room, there up close
     if (cat) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
@@ -286,9 +328,9 @@ export function buildPet(T, id, step = 0.026) {
     for (let i = 0; i < 4; i++) {
       const a = (i - 1.5) * 0.5, fore = Math.cos(a) * r * L * 0.42, side = Math.sin(a) * r * L * 0.98, toe = new T.SphereGeometry(r * L * 0.52, 11, 8), under = new T.SphereGeometry(r * L * 0.2, 6, 4);
       toe.scale(1.2, 0.95, 0.74); toe.rotateY(-a * 0.5); toe.translate(x + fore, r * L * 0.5, z + side); append(toe, plain(toe, tint(x + fore, r * L * 0.5, z + side, "paw")), INDEX[end]);
-      under.scale(1.2, 0.5, 0.9); under.translate(x + fore * 0.95, r * L * 0.04, z + side); append(under, plain(under, pad), INDEX[end]);
+      under.scale(1.2, 0.5, 0.9); under.translate(x + fore * 0.95, r * L * 0.04, z + side); append(under, plain(under, pad), INDEX[end], true);
     }
-    const palm = new T.SphereGeometry(r * L * 0.42, 9, 6); palm.scale(0.95, 0.35, 1.2); palm.translate(x - r * L * 0.15, r * L * 0.1, z); append(palm, plain(palm, pad), INDEX[end]);
+    const palm = new T.SphereGeometry(r * L * 0.42, 9, 6); palm.scale(0.95, 0.35, 1.2); palm.translate(x - r * L * 0.15, r * L * 0.1, z); append(palm, plain(palm, pad), INDEX[end], true);
   }
   // Eyelids: half-balls that turn over the eye from above and below. Jack's left pair is always shut.
   for (const [k, s] of [["-", -1], ["+", 1]]) {
@@ -302,16 +344,16 @@ export function buildPet(T, id, step = 0.026) {
       dome.rotateZ(-Math.PI / 2); dome.translate(c.x, c.y, c.z); append(dome, paint, INDEX[n + k]);
     }
     const lash = new T.TubeGeometry(new T.CatmullRomCurve3([-1.15, -0.8, -0.4, 0, 0.4, 0.8, 1.15].map(a => new T.Vector3(c.x, c.y - Math.cos(a) * e.r * 1.08, c.z + Math.sin(a) * e.r * 1.08))), 14, 0.0055, 5);
-    append(lash, plain(lash, rgb(cat ? 0x33231c : 0x0d0c0d)), INDEX["lid" + k]);
+    append(lash, plain(lash, rgb(cat ? 0x33231c : 0x0d0c0d)), INDEX["lid" + k], true);
   }
-  function append(geo, paint, bone) {
+  function append(geo, paint, bone, keep) {
     const from = g.pos.length / 3, p = geo.attributes.position, n = geo.attributes.normal;
-    for (let i = 0; i < p.count; i++) { g.pos.push(p.getX(i), p.getY(i), p.getZ(i)); g.normal.push(n.getX(i), n.getY(i), n.getZ(i)); g.bones.push(bone, 0, 0, 0); g.weights.push(1, 0, 0, 0); }
+    for (let i = 0; i < p.count; i++) { if (keep) g.keep.add(from + i); g.pos.push(p.getX(i), p.getY(i), p.getZ(i)); g.normal.push(n.getX(i), n.getY(i), n.getZ(i)); g.bones.push(bone, 0, 0, 0); g.weights.push(1, 0, 0, 0); }
     g.color.push(...paint); for (const i of geo.index.array) g.idx.push(from + i); geo.dispose();
   }
 
   const geo = new T.BufferGeometry(), f32 = (a, n) => new T.Float32BufferAttribute(a, n);
-  geo.setAttribute("position", f32(g.pos, 3)); geo.setAttribute("normal", f32(g.normal, 3)); geo.setAttribute("color", f32(g.color, 3));
+  geo.setAttribute("position", f32(g.pos, 3)); geo.setAttribute("normal", f32(g.normal, 3)); geo.setAttribute("color", f32(g.color, 3)); geo.setAttribute("gild", f32(gilded(g.color, g.keep), 3));
   geo.setAttribute("skinIndex", new T.Uint16BufferAttribute(g.bones, 4)); geo.setAttribute("skinWeight", f32(g.weights, 4)); geo.setIndex(g.idx);
   const mesh = new T.SkinnedMesh(geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }));
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
@@ -416,7 +458,7 @@ function awake(m, what) {                                          // everything
 
 /* what: { pose, dt, time (s), look (sideways) and lift (up) for the head, or free: true to look around as it likes, mood (see MOODS),
    wag (0-1), shut (eyes closed), touch ("head", "chin", "back" or "" where a hand is stroking), side (1 or -1: which way to curl up, and which
-   paw to use), calm (no movement at all), seed, lean (how far to tip toward the hand, either way), turn (how far it still has to turn), dark (0-1), carry (the ball is in its mouth), lapping (drinking),
+   paw to use), calm (no movement at all), seed, drowsy (0-1, being brushed), lean (how far to tip toward the hand, either way), turn (how far it still has to turn), dark (0-1), carry (the ball is in its mouth), lapping (drinking),
    crouch (0-1, before a jump), land (true on the frame it lands) }. The root must already be in its new place: the paws stay where they stood
    and step after it, so they never slide. */
 export function movePet(m, what) {
@@ -484,7 +526,7 @@ export function movePet(m, what) {
   else if (name === "stalk") { const ready = what.mood === "playful" ? 1 : 0.4; sideways = Math.sin(t * 15) * 0.012 * alive * ready * (going ? 0 : 1) * hump(0.2, 0.4, 0.8, 1, t * 0.45 % 1); }
   if (name === "stretch") { shut = hump(0.2, 0.5, 1.2, 1.6, u); jaw = cat ? 0 : 0.35 * shut; ear = 0.3 * shut; look = lift = 0; }
   if (what.touch && name !== "sleep" && name !== "roll") {         // pushes up into the hand, slowly, eyes closing
-    const s = Math.sin(t * 2.6) * alive; shut = Math.max(shut, smooth(0.15, 0.5, c.stroke = near(c.stroke, 1, soft)) * 0.96); jaw = 0; tongue = 0;
+    const s = Math.sin(t * 2.6) * alive; shut = Math.max(shut, smooth(0.15, 0.5, c.stroke = near(c.stroke, 1, soft)) * (what.drowsy ? smooth(0.15, 0.75, what.drowsy) * 0.96 : 0.96)); if (what.drowsy) lid = Math.max(lid, what.drowsy * 0.6); jaw = 0; tongue = 0;
     if (what.touch === "chin") { lift = 0.46 + s * 0.05; tilt = look * 0.35; ear = 0.22; out = 0.1; nod = 0.12; }
     else if (what.touch === "head") { lift = 0.2 + s * 0.09; tilt = clamp(look, -0.7, 0.7) * -0.5; ear = 0.34; out = 0.42; nod = 0.1; }
     else { lift = 0.1 + s * 0.04; ear = 0.18; out = 0.12; look *= 0.4; if (name === "stand" || name === "arch") { rear = s * 0.03; bob += 0.012 * s; } else shut = Math.max(shut, 0.7); }

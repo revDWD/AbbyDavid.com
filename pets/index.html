@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/styles.css">
   <script src="/theme.js" defer></script>
-  <link rel="stylesheet" href="/pets/pets.css?v=6">
+  <link rel="stylesheet" href="/pets/pets.css?v=7">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -82,7 +82,7 @@
               <div class="bed" id="bed" data-thing="bed"></div>
               <span class="jug" data-thing="jug"></span><span class="bin" data-thing="scoop"><i></i></span>
               <div class="bowls"><span class="bowl water" id="water" data-thing="water"></span><span class="bowl food" id="food" data-thing="food"><i></i></span></div>
-              <span class="basket"><i class="wandhome" data-thing="wand"></i><i class="toyball" id="toyball" data-thing="ball"></i><i class="weave" data-thing="ball"></i></span>
+              <span class="basket"><i class="brushhome" data-thing="brush"></i><i class="wandhome" data-thing="wand"></i><i class="toyball" id="toyball" data-thing="ball"></i><i class="weave" data-thing="ball"></i></span>
               <span class="leaf l1"></span><span class="leaf l2"></span><span class="leaf l3"></span>
               <span class="pumpkin"></span>
               <div class="tint"></div>
@@ -102,6 +102,7 @@
                 <h2 id="who">Jack</h2>
                 <span class="mono" id="kind"></span>
                 <span class="hearts" id="hearts" role="img" aria-label=""></span>
+                <button type="button" class="coat" id="coat" hidden></button>
               </div>
               <div class="actions" id="actions">
                 <button type="button" data-act="pet">Pet</button>
@@ -109,6 +110,7 @@
                 <button type="button" data-act="water">Water</button>
                 <button type="button" data-act="ball">Ball</button>
                 <button type="button" data-act="wand">Feather</button>
+                <button type="button" data-act="brush">Brush</button>
               </div>
               <div class="more" id="more" role="group" aria-label="Other ways">
                 <button type="button" data-act="head" data-for="pet">Head</button>
@@ -150,6 +152,6 @@
   </footer>
 
   <!-- When anything in /pets/ changes, raise both ?v= numbers (here and on pets.css) so visitors get it right away. -->
-  <script src="/pets/pets.js?v=6" defer></script>
+  <script src="/pets/pets.js?v=7" defer></script>
 </body>
 </html>

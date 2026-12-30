@@ -9,7 +9,7 @@
    pets/index.html. Raise the one below when three-room.js is rebuilt. */
 import * as T from "/assets/vendor/three-room.js?v=3";
 const VERSION = new URL(import.meta.url).search;
-const [{ buildPet, movePet }, { decorate }, { things }] = await Promise.all(["pets3d", "decor3d", "things3d"].map(n => import(`/pets/${n}.js${VERSION}`)));
+const [{ buildPet, movePet, goldSkin }, { decorate }, { things }] = await Promise.all(["pets3d", "decor3d", "things3d"].map(n => import(`/pets/${n}.js${VERSION}`)));
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -290,7 +290,7 @@ export async function start(api) {
     const shadow = new T.Mesh(disc, under), z = glyph(T, "z", "#2f7f7b"), perk = glyph(T, "!", "#c2492f");
     scene.add(m.root, shadow, z, perk);
     const actor = { p, m, shadow, z, perk, hopAt: -1, seed: Math.random() * 7, at: new T.Vector3(), from: new T.Vector3(), eye: [0, 0, 0], aside: { x: 0, z: 0 }, face: null, perch: "", leap: 0, spin: 0, pounced: false, leapUp: false, landed: false, slept: false, stretchTo: 0, side: 1, touch: [], what: { seed: 0 } };
-    actor.what.seed = actor.seed;
+    actor.what.seed = actor.seed; actor.gold = goldSkin(m.mesh.material);
     // Unseen balls round the body and head, a little generous so small pets are easy to tap.
     for (const [r, x, y, long] of [[0.42, -0.05, 0.42, 1.6], [0.36, 0.6, 1, 1]]) { const t = new T.Mesh(new T.SphereGeometry(r, 10, 8), hidden); t.scale.x = long; t.position.set(x, y, 0); t.visible = false; t.userData.actor = actor; m.body.add(t); actor.touch.push(t); }
     actor.touch[1].position.set(0.05, 0.05, 0); m.bone.head.add(actor.touch[1]);
@@ -316,8 +316,17 @@ export async function start(api) {
   const heartShape = new T.Shape(); heartShape.moveTo(0, -0.2); heartShape.bezierCurveTo(-0.34, 0.02, -0.25, 0.24, -0.11, 0.24); heartShape.bezierCurveTo(-0.04, 0.24, 0, 0.19, 0, 0.14); heartShape.bezierCurveTo(0, 0.19, 0.04, 0.24, 0.11, 0.24); heartShape.bezierCurveTo(0.25, 0.24, 0.34, 0.02, 0, -0.2);
   const heartGeo = new T.ShapeGeometry(heartShape), heartMat = new T.MeshBasicMaterial({ color: 0xd9482f, side: T.DoubleSide });
   const leafGeo = leaf(0.3, 0.18, 0.9, 0x4d7f36, 0x7fae4e);
-  function drop(kind, x, y, z, wait) {
-    const m = new T.Mesh(kind === "heart" ? heartGeo : leafGeo, kind === "heart" ? heartMat : leafy);
+  // A four-pointed sparkle, and tufts of loose fur.
+  const star = new T.Shape(); star.moveTo(0, 0.5); for (const [cx, cy, x, y] of [[0, 0, 0.5, 0], [0, 0, 0, -0.5], [0, 0, -0.5, 0], [0, 0, 0, 0.5]]) star.bezierCurveTo(cx, cy, cx, cy, x, y);
+  const starGeo = new T.ShapeGeometry(star, 8), starMat = new T.MeshBasicMaterial({ color: 0xfff1b8, transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
+  const fluff = new T.PlaneGeometry(1.5, 1.5), furs = new Map(), wisp = document.createElement("canvas"); wisp.width = wisp.height = 64;
+  { const c = wisp.getContext("2d"), g = c.createRadialGradient(32, 32, 0, 32, 32, 18); g.addColorStop(0, "rgba(255,255,255,.8)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.fillRect(0, 0, 64, 64);   // a soft little clump, a few hairs straying
+    c.strokeStyle = "rgba(255,255,255,.75)"; c.lineCap = "round"; c.lineWidth = 1.3;
+    for (let i = 0; i < 26; i++) { const y = 32 + Math.sin(i * 2.4) * 10, x = 14 + i * 7 % 17; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + 10, y - 7 + i % 3 * 5, x + 20, y + 8 - i % 5 * 3, x + 26 + i % 4 * 3, y + Math.cos(i) * 6); c.stroke(); } }
+  const wispTex = new T.Texture(wisp); wispTex.needsUpdate = true;
+  function fur(color) { if (!furs.has(color)) furs.set(color, new T.MeshBasicMaterial({ color: new T.Color(color).lerp(new T.Color(0xffffff), 0.12), transparent: true, opacity: 1, depthWrite: false, map: wispTex })); return furs.get(color); }
+  function drop(kind, x, y, z, wait, color) {
+    const m = new T.Mesh(kind === "heart" ? heartGeo : kind === "spark" ? starGeo : kind === "tuft" ? fluff : leafGeo, kind === "heart" ? heartMat : kind === "spark" ? starMat : kind === "tuft" ? fur(color).clone() : leafy);
     m.position.set(x, y, z); if (kind === "heart") m.scale.setScalar(0.62); m.visible = false; scene.add(m); drops.push({ m, kind, x, y, at: performance.now() + wait });
   }
 
@@ -397,7 +406,9 @@ export async function start(api) {
       w.free = !seen && !loved && !moving; w.shut = p.asleep; w.touch = loved ? p.part || "back" : ""; w.carry = toy.carry === p; w.lapping = p.meal === "water"; w.dark = 1 - Math.max(light.day, lampLevel * 0.6);
       w.mood = p.asleep ? "sleepy" : loved || what === "happy" ? "happy" : chasing || what === "stalk" || what === "reach" || what === "leap" ? "playful" : seen || on.contains("perked") ? "curious" : what === "lie" && light.day < 0.3 ? "sleepy" : "calm";
       w.wag = p.def.species === "dog" && !p.asleep ? (w.mood === "happy" ? 1 : on.contains("perked") || chasing ? 0.8 : p.busy || seen ? 0.4 : 0) : 0;
+      w.drowsy = p.drowsy || 0;
       movePet(m, w);
+      a.gold.gold.value = api.gold(p); a.gold.time.value = calm ? -1 : time + a.seed; a.gold.light.value = mix(0.4, 1, Math.max(light.day, lampLevel * 0.6));
       m.root.updateMatrixWorld(true); m.bone.head.getWorldPosition(eyeAt); a.eye[0] = eyeAt.x; a.eye[1] = eyeAt.y; a.eye[2] = eyeAt.z;
       if (toy.carry === p) m.bone.head.localToWorld(ball.position.copy(m.mouth));                                              // carried in the mouth
 
@@ -411,9 +422,11 @@ export async function start(api) {
     ball.visible = toy.shown || (!!tool && tool.kind === "ball");
     if (toy.shown && !toy.carry) { const b = toy.where(); ball.position.set(b.x, 0.17 + b.y, b.z); ball.rotation.set(b.z * 5, 0, -b.x * 5); }
     for (let i = drops.length - 1; i >= 0; i--) {
-      const d = drops[i], age = (now - d.at) / 1000, life = d.kind === "heart" ? 1.3 : 1.8;
+      const d = drops[i], age = (now - d.at) / 1000, life = d.kind === "heart" ? 1.3 : d.kind === "spark" ? 0.9 : 1.8;
       d.m.visible = age > 0; d.m.rotation.y = swing;
       if (d.kind === "heart") d.m.position.y = d.y + (calm ? 0 : age * 0.7);
+      else if (d.kind === "spark") { const k = Math.max(0, Math.sin(Math.min(1, age / 0.9) * Math.PI)); d.m.scale.setScalar(0.04 + 0.24 * k); d.m.rotation.z = age; }
+      else if (d.kind === "tuft") { d.m.position.y = Math.max(0.05, d.y - age * 0.4); d.m.position.x = d.x + Math.sin(age * 3 + d.x * 9) * 0.1 + age * 0.08; d.m.rotation.set(0, swing, age * 1.5 + d.x); d.m.scale.set(0.16, 0.085, 1); d.m.material.opacity = Math.min(1, 1.4 * (1 - age / 1.8)); }
       else { d.m.position.y = Math.max(0.05, d.y - age * 1.2); d.m.position.x = d.x + Math.sin(age * 5) * 0.12; d.m.rotation.z = age * 3; }
       if (age > life) { scene.remove(d.m); drops.splice(i, 1); }
     }
@@ -436,8 +449,8 @@ export async function start(api) {
   // Things to pick up or fill, a little larger than they look so fingers can find them.
   { const [bx, bz] = where("bin"), [jx, jz] = where("jug"), [tx, tz] = where("basket");
     target("scoop", 0.8, 0.85, 0.85, bx, 0.42, bz); target("jug", 0.5, 0.7, 0.45, jx - 0.02, 0.33, jz); target("food", 0.66, 0.34, 0.66, FOOD[0], 0.17, FOOD[1]); target("water", 0.66, 0.34, 0.66, WATER[0], 0.17, WATER[1]);
-    target("ball", 0.62, 0.62, 0.7, tx - 0.12, 0.3, tz); target("wand", 0.36, 1.15, 0.5, tx + 0.36, 0.62, tz); target("loose", 0.55, 0.5, 0.5, 0, 0, 0); }
-  const HANDY = ["scoop", "jug", "food", "water", "ball", "wand", "loose"], loose = targets[targets.length - 1];
+    target("ball", 0.62, 0.62, 0.7, tx - 0.12, 0.3, tz); target("wand", 0.36, 1.15, 0.5, tx + 0.36, 0.62, tz); target("brush", 0.46, 1.0, 0.5, tx - 0.67, 0.48, tz + 0.16); target("loose", 0.55, 0.5, 0.5, 0, 0, 0); }
+  const HANDY = ["scoop", "jug", "food", "water", "ball", "wand", "brush", "loose"], loose = targets[targets.length - 1];
   const ray = new T.Raycaster(), at = new T.Vector2(), close = new T.Vector3();
   function find(e) {
     const r = canvas.getBoundingClientRect();
@@ -508,6 +521,8 @@ export async function start(api) {
     lampLit: () => lampLevel > 0.5,
     bird: () => { birdAt = performance.now(); if (api.reduce()) { birdAt -= 1200; drawOutside(performance.now()); setTimeout(() => { birdAt = -1e9; drawOutside(performance.now()); }, 1400); } },
     leaf: () => drop("leaf", PLANT.x - 0.1, PLANT.y + 0.7, PLANT.z + 0.55, 0),
+    tuft: (p, color) => { const a = actors.find(a => a.p === p); drop("tuft", a.at.x + (Math.random() - 0.5) * 1.3, a.at.y + (p.pose === "lie" || p.pose === "roll" ? 0.75 : 1) + Math.random() * 0.3, a.at.z + 0.65, Math.random() * 300, color); },
+    sparkle: p => { const [x, y, z] = actors.find(a => a.p === p).eye, a = actors.find(a => a.p === p); for (let i = 0; i < 2; i++) drop("spark", mix(x, a.at.x, Math.random() * 1.6) + (Math.random() - 0.5) * 0.4, a.at.y + 0.3 + Math.random() * (y - a.at.y), z + 0.3, i * 180); },
     hearts: (p, count) => { const [x, y, z] = actors.find(a => a.p === p).eye; for (let i = 0; i < count; i++) drop("heart", x + (i - 1) * 0.35, y + 0.55, z + 0.1, i * 220); }
   };
 }
