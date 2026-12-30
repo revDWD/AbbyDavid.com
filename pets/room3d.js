@@ -86,7 +86,9 @@ export async function start(api) {
   function petView(p) {
     const a = actors.find(a => a.p === p); if (!a) return VIEWS.room;
     const { x, y, z } = a.at, high = p.pose === "lie" || p.pose === "sleep" ? 1.35 : 1.75;
-    return { yaw: -x * 0.055, tilt: 0.15, points: [[x - 1.05, y - 0.2, z], [x + 1.05, y - 0.2, z], [x, y + high, z]] };
+    let hid = 0;                                                    // another pet in front: look over it
+    if (y < 0.5) for (const o of actors) if (o !== a && o.at.y < 0.5) hid = Math.max(hid, smooth(1.9, 0.9, Math.abs(o.at.x - x)) * smooth(0.3, 0.8, o.at.z - z) * smooth(4.5, 3.5, o.at.z - z));
+    return { yaw: -x * 0.055, tilt: 0.15 + 0.27 * hid, points: [[x - 1.05, y - 0.2, z], [x + 1.05, y - 0.2, z], [x, y + high, z]] };
   }
   const dir = new T.Vector3(), over = new T.Vector3(), up3 = new T.Vector3();
   const facing = (yaw, tilt) => { dir.set(-Math.sin(yaw) * Math.cos(tilt), -Math.sin(tilt), -Math.cos(yaw) * Math.cos(tilt)); over.set(Math.cos(yaw), 0, -Math.sin(yaw)); up3.crossVectors(over, dir); };
