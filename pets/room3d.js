@@ -409,11 +409,7 @@ export async function start(api) {
     }
     floatDust(now); popFinds(now);
     ball.visible = toy.shown || (!!tool && tool.kind === "ball");
-    if (toy.shown && !toy.carry) {                                  // thrown: up and over, two bounces, then a roll
-      const k = toy.from && !calm ? clamp((now - toy.at) / toy.ms, 0, 1) : 1, go = 1 - (1 - k) ** 2, e = place(toy.to.fx, toy.to.ft), s = toy.from ? place(toy.from.fx, toy.from.ft) : e, high = toy.from && toy.from.h || 0;
-      const y = !high ? Math.abs(Math.sin(k * Math.PI * 2)) * 0.1 * (1 - k) : k < 0.42 ? mix(high, 0, (k / 0.42) ** 2) + Math.sin(k / 0.42 * Math.PI) * 0.35 : k < 0.68 ? Math.sin((k - 0.42) / 0.26 * Math.PI) * 0.32 : k < 0.84 ? Math.sin((k - 0.68) / 0.16 * Math.PI) * 0.11 : 0;
-      ball.position.set(mix(s[0], e[0], go), 0.17 + y, mix(s[1], e[1], go)); ball.rotation.set(ball.position.z * 5, 0, -ball.position.x * 5);
-    }
+    if (toy.shown && !toy.carry) { const b = toy.where(); ball.position.set(b.x, 0.17 + b.y, b.z); ball.rotation.set(b.z * 5, 0, -b.x * 5); }
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i], age = (now - d.at) / 1000, life = d.kind === "heart" ? 1.3 : 1.8;
       d.m.visible = age > 0; d.m.rotation.y = swing;
