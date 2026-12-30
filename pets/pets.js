@@ -373,7 +373,7 @@
       if (tool.kind === "treat") { endCoax(); startCoax(sel); lookAt("pet", sel); }
       return;
     }
-    lookAt("pet", sel);
+    topic = "pet"; setButtons(); lookAt("pet", sel);
     if (old !== sel) retire(old);
     if (sel.asleep) $("say").textContent = sel.def.name + " is asleep."; else comeForward(sel);
   }
@@ -856,8 +856,8 @@
       }
       if (p.perch || d > 1.6 || (h.goal && unitsApart(h.goal, goal) > 0.9)) {
         if (p.moving && h.goal && unitsApart(h.goal, goal) < 0.5) return;
-        if (reduce && h.goal) return;
-        h.goal = goal; h.at = Math.max(h.at, now + 700);
+        if (reduce && h.goal && now < h.at) return;             // without motion, not at every wave
+        h.goal = goal; h.at = Math.max(h.at, now + (reduce ? 2500 : 700));
         walkTo(p, goal.fx, goal.ft, function () { if (p.hunt) setPose(p, "stalk"); }, { speed: 1.9 });
         return;
       }
@@ -1001,7 +1001,7 @@
       else take("wand", "auto", p);
       var low = 0.4, high = 1.35, hs = how === "low" ? [low, low, low, low, low] : how === "high" ? [high, high, 1.5, high, high] : [low, low, low, high, low];
       [[0.45, 0.6], [0.6, 0.54], [0.4, 0.66], [0.42, 0.62], [0.55, 0.6]].forEach(function (s, i) {
-        auto(function () { moveTool(s[0], s[1], hs[i], 900); }, 300 + i * 2900);
+        auto(function () { moveTool(s[0], s[1], hs[i], 900); }, reduce && !i ? 0 : 300 + i * 2900);
       });
       auto(goHome, 15500);
     };
