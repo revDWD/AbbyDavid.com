@@ -91,20 +91,33 @@ export function things(T, { add, mat, merge, scene, at, FOOD, WATER }) {
   const crumbs = Array.from({ length: 14 }, (_, i) => { const m = add(new T.IcosahedronGeometry(0.034, 0), bits[i % 2], 0, 0, 0, scene); m.visible = false; return m; });
   const stream = add(new T.CylinderGeometry(0.018, 0.026, 1, 10), mat(0xa9dbe6, { roughness: 0.1, transparent: true, opacity: 0.85 }), 0, 0, 0, scene, false); stream.visible = false;
 
-  const LIFT = { scoop: 0.42, jug: 0.2, ball: 0.1, wand: 0 }, held = { scoop: scoop.g, jug, ball, wand }, last = V(0, 0), swing = { x: 0, z: 0 };
+  /* ---------- a piece to offer by hand, and what shows where things go ---------- */
+  const treat = group(); treat.visible = false;
+  { const m = add(new T.SphereGeometry(0.085, 14, 10), bits[1], 0, 0, 0, treat); m.scale.set(1, 0.62, 1); for (let i = 0; i < 5; i++) add(new T.IcosahedronGeometry(0.014, 0), bits[0], Math.cos(i * 2.5) * 0.045, 0.045, Math.sin(i * 2.5) * 0.045, treat, false); }
+  const light = new T.MeshBasicMaterial({ color: 0xfffcf5 }), ink = new T.MeshBasicMaterial({ color: 0x2a2622, side: 1 });      // 1: only the insides are drawn, which leaves an outline
+  // A broken ring on the floor and, over a bowl, an arrow: a shape, so it doesn't depend on seeing the color.
+  const dashes = (r, thick) => { const g = group(); for (const [m, t] of [[ink, thick * 1.7], [light, thick]]) for (let i = 0; i < 8; i++) { const a = add(new T.TorusGeometry(r, t, 6, 8, TAU / 8 * (m === ink ? 0.66 : 0.6)), m, 0, 0, 0, g, false); a.rotation.set(-Math.PI / 2, 0, i * TAU / 8 + (m === ink ? -0.024 : 0)); a.receiveShadow = false; } merge(g); g.children.forEach(m => { m.receiveShadow = false; }); g.visible = false; return g; };
+  const goal = dashes(0.42, 0.018), aim = dashes(0.26, 0.018), arrow = group(); arrow.visible = false;
+  for (const [m, r, h, y] of [[ink, 0.13, 0.25, -0.012], [light, 0.1, 0.18, 0]]) { const c = add(new T.LatheGeometry([new T.Vector2(0.0001, -h / 2), new T.Vector2(r, h / 2), new T.Vector2(0.0001, h / 2)], 20), m, 0, y, 0, arrow, false); c.receiveShadow = false; }
+
+  const LIFT = { scoop: 0.42, jug: 0.2, ball: 0.1, wand: 0, treat: 0 }, held = { scoop: scoop.g, jug, ball, wand, treat }, last = V(0, 0), swing = { x: 0, z: 0 };
   let open = 0, level = -1, shownKind = "";
   /* tool: what is in hand, { kind, x, y, z, pour (0 to 1 while pouring, else -1) }, or null.
      Returns where the held thing is, for the pets to look at. */
   function update({ tool, bowl, drinking, ballOut, dt, now, calm }) {
     const kind = tool ? tool.kind : "", ease = calm ? 1 : 1 - Math.exp(-dt * 9);
-    open += ((kind === "scoop" ? 1 : 0) - open) * ease; lid.rotation.x = -1.75 * open;
-    for (const n of ["scoop", "jug", "wand"]) held[n].visible = kind === n;
+    open += ((kind === "scoop" || kind === "treat" ? 1 : 0) - open) * ease; lid.rotation.x = -1.75 * open;
+    for (const n of ["scoop", "jug", "wand", "treat"]) held[n].visible = kind === n;
     scoopHome.g.visible = kind !== "scoop"; jugHome.visible = kind !== "jug"; wandHome.visible = kind !== "wand"; ballHome.visible = !ballOut && kind !== "ball";
     piles.forEach((g, i) => { g.visible = bowl.food > i; });
     if (level < 0 || calm) level = bowl.water; level += (bowl.water - level) * ease * 0.35; water.position.y = 0.13 + level * 0.052; water.scale.set(0.93 + level * 0.07, 1, 0.93 + level * 0.07);
     const pour = tool ? tool.pour : -1, stirred = !calm && (drinking || (kind === "jug" && pour > 0.2 && pour < 1));
     ripple.forEach((r, i) => { const t = (now / 900 + i / 2) % 1; r.visible = stirred; r.position.y = water.position.y + 0.006; r.scale.set(0.3 + t * 1.6, 0.3 + t * 1.6, 1); r.material.opacity = 0.8 * (1 - t); });
     crumbs.forEach(c => { c.visible = false; }); stream.visible = false;
+    const to = pour < 0 && tool && !tool.spent ? kind === "scoop" ? FOOD : kind === "jug" ? WATER : null : null;
+    goal.visible = arrow.visible = !!to; aim.visible = kind === "ball" && !!tool.aim;
+    if (to) { goal.position.set(to[0], 0.03, to[1]); goal.rotation.y = calm ? 0 : now / 2600; arrow.position.set(to[0], 0.62 + (calm ? 0 : Math.sin(now / 260) * 0.05), to[1]); }
+    if (aim.visible) { aim.position.set(tool.aim.x, 0.03, tool.aim.z); aim.rotation.y = calm ? 0 : now / 1800; }
     if (!tool) { shownKind = ""; return null; }
 
     const g = held[kind]; g.visible = true; g.position.set(tool.x, tool.y + LIFT[kind], tool.z);

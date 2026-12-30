@@ -17,7 +17,8 @@ const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v *
 const MIN = 60000;
 
 // Where a spot in pets.js (fx across, ft deep, both 0-1) is in the 3D room.
-const place = (fx, ft) => [(fx - 0.5) * 7.6, mix(-1.75, 1.7, ft)];
+let SIZE = { wide: 10.6, back: -1.75, deep: 4.25 };               // from LAYOUT in pets.js
+const place = (fx, ft) => [(fx - 0.5) * SIZE.wide, SIZE.back + ft * SIZE.deep];
 
 const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 // The "!" and "z" over a pet.
@@ -29,6 +30,7 @@ function glyph(T, text, color) {
 }
 
 export async function start(api) {
+  SIZE = api.size;
   const painting = await image("/assets/pets/room/portrait.jpg" + VERSION);
 
   /* ---------- renderer and camera ---------- */
@@ -36,13 +38,7 @@ export async function start(api) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });   // throws without WebGL; pets.js then keeps the flat room
   renderer.shadowMap.enabled = true; renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1.12;   // keeps bright spots from burning out
   const scene = new T.Scene(); scene.background = new T.Color(0x33261d);
-  const camera = new T.PerspectiveCamera(27, 1.6, 0.1, 60);
-  let yaw = 0, yawTo = 0, pitch = 0, pitchTo = 0;
-  function aim() {
-    const tall = camera.aspect < 1.45, far = tall ? 12.1 : 11.3;
-    camera.position.set(Math.sin(yaw) * far, (tall ? 4.4 : 3.15) + pitch, Math.cos(yaw) * far - 0.4);
-    camera.lookAt(0, tall ? 1.35 : 1.52, -0.5);
-  }
+  const camera = new T.PerspectiveCamera(30, 1.6, 0.1, 60);
 
   /* ---------- materials and helpers ---------- */
   const mat = (color, more) => new T.MeshStandardMaterial({ color, roughness: 0.9, ...more });
@@ -70,19 +66,68 @@ export async function start(api) {
   }
 
   /* ---------- the room: 1 unit = 16 pet pixels ---------- */
-  const HALF = 4.6, BACK = -2.4, FRONT = 2.1, TALL = 5.6;
-  const WIN = { x: -2.55, y: 2.2, w: 1.75, h: 1.5 };
+  // The walls and floor run on past the camera (LONG), so they fill the view whatever its shape.
+  const HALF = 6.1, BACK = -2.4, FRONT = 3.0, TALL = 6.2, LONG = 20;
+  const WIN = { x: -2.9, y: 2.42, w: 2.3, h: 1.94 };
   const lampAt = new T.Vector3(3.76, 1.98, BACK + 0.42);
-  const PLANT = { x: 1.72, y: 1.19, z: BACK + 0.42 }, BED = [place(0.8, 0)[0], place(0, 0.76)[1] - 0.03], where = n => place(api.places[n].fx, api.places[n].ft), FOOD = where("food"), WATER = where("water");
+  const PLANT = { x: 1.64, y: 1.19, z: BACK + 0.42 }, BED = place(0.9, 0.6), where = n => place(api.places[n].fx, api.places[n].ft), FOOD = where("food"), WATER = where("water"), [RX, RZ] = [-0.05, 0.55];
   // Where cats can jump up to, and which way they face there.
-  const PERCH = { sill: { x: WIN.x + 0.05, y: WIN.y - WIN.h / 2 - 0.055, z: BACK + 0.24, face: -0.3 }, cabinet: { x: 2.43, y: 1.19, z: BACK + 0.36, face: -1.45 } };
+  const PERCH = api.perches;
+
+  /* ---------- camera ---------- */
+  // Each view is a list of points that have to be in the picture. From its direction (yaw, tilt) the camera backs off
+  // just far enough to show them all, whatever the shape of the stage. `aim` then glides from view to view.
+  const [bedX, bedZ] = BED, binX = where("bin")[0];
+  const VIEWS = {
+    room: { yaw: 0, tilt: 0.2, points: [[binX - 0.45, 0, -1.3], [WATER[0] - 0.4, 0, WATER[1]], [bedX + 1.15, 0, bedZ], [PERCH.treeLow.x + 0.55, 1.6, PERCH.treeLow.z], [PERCH.treeHigh.x, PERCH.treeHigh.y + 1.35, PERCH.treeHigh.z], [WIN.x, WIN.y + WIN.h / 2 + 0.6, BACK], [-4.7, 0, 2.3], [4.7, 0, 2.3]] },
+    play: { yaw: 0, tilt: 0.25, points: [[RX - 3.2, 0, RZ - 1], [RX + 3.2, 0, RZ - 1], [RX - 2.7, 0, RZ + 1.4], [RX + 2.7, 0, RZ + 1.4], [RX, 2, RZ - 1.2]] },
+    food: { yaw: 0.3, tilt: 0.24, points: [[binX - 0.4, 0, -1.3], [binX, 1.7, -1.5], [-5.8, 0, WATER[1] + 1], [FOOD[0] + 1.9, 0, FOOD[1]], [FOOD[0] + 0.9, 0, FOOD[1] + 1.2]] }
+  };
+  function petView(p) {
+    const a = actors.find(a => a.p === p); if (!a) return VIEWS.room;
+    const { x, y, z } = a.at, high = p.pose === "lie" || p.pose === "sleep" ? 1.35 : 1.75;
+    let hid = 0;                                                    // another pet in front: look over it
+    if (y < 0.5) for (const o of actors) if (o !== a && o.at.y < 0.5) hid = Math.max(hid, smooth(1.9, 0.9, Math.abs(o.at.x - x)) * smooth(0.3, 0.8, o.at.z - z) * smooth(4.5, 3.5, o.at.z - z));
+    return { yaw: -x * 0.055, tilt: 0.15 + 0.27 * hid, points: [[x - 1.05, y - 0.2, z], [x + 1.05, y - 0.2, z], [x, y + high, z]] };
+  }
+  const dir = new T.Vector3(), over = new T.Vector3(), up3 = new T.Vector3();
+  const facing = (yaw, tilt) => { dir.set(-Math.sin(yaw) * Math.cos(tilt), -Math.sin(tilt), -Math.cos(yaw) * Math.cos(tilt)); over.set(Math.cos(yaw), 0, -Math.sin(yaw)); up3.crossVectors(over, dir); };
+  function frameUp({ yaw, tilt, points }) {                         // where to look and how far to stand back
+    facing(yaw, tilt); const tall = Math.tan(camera.fov * Math.PI / 360) * 0.97, wide = tall * camera.aspect, e = [-1e9, 1e9, -1e9, 1e9];
+    for (const [x, y, z] of points) {
+      const r = x * over.x + z * over.z, u = x * up3.x + y * up3.y + z * up3.z, d = x * dir.x + y * dir.y + z * dir.z;
+      e[0] = Math.max(e[0], r - wide * d); e[1] = Math.min(e[1], r + wide * d); e[2] = Math.max(e[2], u - tall * d); e[3] = Math.min(e[3], u + tall * d);
+    }
+    const back = Math.max((e[0] - e[1]) / 2 / wide, (e[2] - e[3]) / 2 / tall), r = (e[0] + e[1]) / 2, u = (e[2] + e[3]) / 2;
+    // the point looked at is on the view line, level with the middle of the listed points
+    const mid = points.reduce((m, [x, y, z]) => m + (x * dir.x + y * dir.y + z * dir.z) / points.length, 0), at = i => over.getComponent(i) * r + up3.getComponent(i) * u + dir.getComponent(i) * mid;
+    return [at(0), at(1), at(2), Math.max(4.4, back + mid), yaw, tilt];
+  }
+  let yaw = 0, yawTo = 0, pitch = 0, pitchTo = 0, cam = null, shown = "";      // yaw and pitch: how far the visitor has turned the view
+  const drift = [0, 0, 0, 0, 0, 0];
+  function aim(dt) {
+    const f = api.focus() || {}, mode = f.mode === "pet" ? f.pet && f.pet.def.id : f.mode, calm = api.reduce(), next = mode !== shown;
+    if (next) { shown = mode; yawTo = pitchTo = 0; }
+    const goal = frameUp(f.mode === "pet" && f.pet ? petView(f.pet) : VIEWS[f.mode] || VIEWS.room);
+    if (!cam || (calm && (next || Math.hypot(...goal.map((g, i) => g - cam[i])) > 0.7))) { cam = goal; drift.fill(0); yaw = yawTo; pitch = pitchTo; }
+    else if (!calm) {
+      // A spring that never overshoots: it starts and stops gently, can be turned round half way, and smooths out a walk.
+      const W = 6.5, k = Math.exp(-W * dt);
+      goal.forEach((g, i) => { const off = cam[i] - g, push = (drift[i] + W * off) * dt; cam[i] = g + (off + push) * k; drift[i] = (drift[i] - W * push) * k; });
+    }
+    const turn = calm ? 1 : 1 - Math.exp(-dt * 6); yaw += (yawTo - yaw) * turn; pitch += (pitchTo - pitch) * turn;
+    const [x, y, z, far, yaw0, tilt] = cam; facing(yaw0 + yaw, clamp(tilt + pitch, 0.02, 0.6));
+    camera.position.set(clamp(x - dir.x * far, 0.5 - HALF, HALF - 0.5), clamp(y - dir.y * far, 0.4, TALL - 0.4), Math.min(z - dir.z * far, LONG - 1)); camera.lookAt(x, y, z);
+    swing = yaw0 + yaw;
+  }
+  let swing = 0;                                                    // which way small signs have to turn to face the camera
 
   { // unseen screens, so daylight only gets in through the window
     const L = WIN.x - WIN.w / 2, R = WIN.x + WIN.w / 2, B = WIN.y - WIN.h / 2, U = WIN.y + WIN.h / 2, shade = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     box(24, 12, 0.1, shade, 0, U + 6, BACK - 0.22); box(24, 4, 0.1, shade, 0, B - 2, BACK - 0.22);
     box(12, 12, 0.1, shade, L - 6, 2, BACK - 0.22); box(12, 12, 0.1, shade, R + 6, 2, BACK - 0.22);
   }
-  const { lampShade, picture, seasonal, bulbs, leaf, leafy, finds: FINDS } = decorate(T, { add, mat, still, HALF, BACK, FRONT, TALL, WIN, PLANT, BED, FOOD, WATER, lampAt, portrait: painting });
+  const { lampShade, picture, ceiling, seasonal, bulbs, leaf, leafy, finds: FINDS } = decorate(T, { perches: PERCH, rug: [RX, RZ], stood: [[...where("bin"), 1.25, 1.1], [...where("jug"), 0.75, 0.65], [...where("basket"), 1.15, 0.95]], add, mat, still, HALF, BACK, FRONT, TALL, LONG, WIN, PLANT, BED, FOOD, WATER, lampAt, portrait: painting });
   merge(still); Object.values(seasonal).forEach(g => { merge(g); g.visible = false; scene.add(g); });
 
   /* ---------- lights ---------- */
@@ -101,7 +146,7 @@ export async function start(api) {
   // Painted on a 96 x 72 grid at 5 dots a unit. The view itself changes slowly, so it is kept and only the weather is redrawn.
   const DOTS = 5, outside = document.createElement("canvas"), view = document.createElement("canvas"); outside.width = view.width = 96 * DOTS; outside.height = view.height = 72 * DOTS;
   const outsideTex = new T.Texture(outside); outsideTex.colorSpace = T.SRGBColorSpace; outsideTex.generateMipmaps = false; outsideTex.minFilter = T.LinearFilter;
-  { const m = new T.Mesh(new T.PlaneGeometry(6, 4.5), new T.MeshBasicMaterial({ map: outsideTex, toneMapped: false })); m.position.set(-2.75, 2.1, BACK - 1.6); scene.add(m); }
+  { const m = new T.Mesh(new T.PlaneGeometry(8, 6), new T.MeshBasicMaterial({ map: outsideTex, toneMapped: false })); m.position.set(-2.75, 2.3, BACK - 1.6); scene.add(m); }
   const ca = new T.Color(), cb = new T.Color();
   const blend = (x, y, t) => "#" + ca.set(x).lerp(cb.set(y), clamp(t, 0, 1)).getHexString();
   const LAND = { spring: ["#a9c97a", "#6ea04a", "#98c46a"], summer: ["#87a55e", "#5b7d3a", "#6f9a47"], autumn: ["#b99a55", "#8d7a3a", "#d27a2e"], winter: ["#d5dee6", "#f1f4f5", ""] };
@@ -217,13 +262,17 @@ export async function start(api) {
     // Which way the window faces is made up: these angles are chosen so the light reaches the rug.
     const a = up ? mix(-0.15, 0.95, along) : 0.45, el = up ? mix(0.36, 0.62, height) : 0.6;
     sun.position.set(WIN.x - Math.sin(a) * Math.cos(el) * 14, WIN.y + Math.sin(el) * 14, BACK - Math.cos(a) * Math.cos(el) * 14); sun.target.position.set(WIN.x, WIN.y, BACK);
+    // The shadow map has to cover all that can be seen: whatever is outside it would count as sunlit.
+    { const c = sun.shadow.camera, z = beam.copy(sun.position).sub(sun.target.position).normalize(), x = over.set(z.z, 0, -z.x).normalize(), y = up3.crossVectors(z, x), b = [1e9, -1e9, 1e9, -1e9];
+      for (const px of [-HALF, HALF]) for (const py of [0, TALL]) for (const pz of [BACK, 9]) { const q = dir.set(px, py, pz).sub(sun.target.position), u = q.dot(x), v = q.dot(y); b[0] = Math.min(b[0], u); b[1] = Math.max(b[1], u); b[2] = Math.min(b[2], v); b[3] = Math.max(b[3], v); }
+      Object.assign(c, { left: b[0], right: b[1], bottom: b[2], top: b[3] }); c.updateProjectionMatrix(); }
     sun.color.set(up ? blend("#fff0cf", "#ff9a55", low) : "#9db4ff");
     sun.intensity = (up ? mix(2.6, 4.6, smooth(0, 0.35, height)) : 1.5) * (1 - 0.95 * smooth(0.1, 0.75, grey));
-    sky.color.set(blend(blend(blend("#7f8fd0", "#fff6e6", day), "#ffc79a", low * 0.6), blend("#7f8fd0", "#dfe8f0", day), grey * 0.7));
-    sky.groundColor.set(blend("#56426a", "#dcb28c", day)); sky.intensity = mix(1.7, 2.1, day) * (1 - 0.12 * grey);
-    fill.intensity = mix(0.35, 1.5, day) * (1 - 0.3 * grey); fill.color.set(blend("#8a93d8", "#fff1dc", day));
+    sky.color.set(blend(blend(blend("#a8a2d6", "#fff4e0", day), "#ffc79a", low * 0.6), blend("#a8a2d6", "#e2e8ec", day), grey * 0.7));
+    sky.groundColor.set(blend("#7d5a62", "#d9a67c", day)); sky.intensity = mix(2.1, 1.8, day) * (1 - 0.12 * grey); ceiling.emissiveIntensity = mix(0.1, 0.5, day);
+    fill.intensity = mix(0.6, 1.85, day) * (1 - 0.3 * grey); fill.color.set(blend("#c3a6c4", "#fff0d8", day));
     lampLevel = d.lamp === "on" ? 1 : d.lamp === "off" ? 0 : Math.max(smooth(0.1, 0.8, 1 - day), d.wx === "rain" || d.wx === "storm" ? 0.75 : 0);
-    lamp.intensity = 6.5 * lampLevel; lampShade.emissiveIntensity = mix(0.05, 1.0, lampLevel); picture.emissiveIntensity = mix(0, 0.55, Math.max(1 - day, lampLevel * 0.4));
+    lamp.intensity = 7.5 * lampLevel; lampShade.emissiveIntensity = mix(0.05, 1.0, lampLevel); picture.emissiveIntensity = mix(0, 0.55, Math.max(1 - day, lampLevel * 0.4));
     lights.forEach(l => { l.shadow.needsUpdate = true; });
     bulbs.forEach(b => { b.emissiveIntensity = mix(0.25, 1.6, 1 - day); });
     for (const k in seasonal) seasonal[k].visible = d.event === k || (k === "leaves" && d.event === "halloween");
@@ -240,7 +289,8 @@ export async function start(api) {
     api.portrait(p.def.id, portrait(m));
     const shadow = new T.Mesh(disc, under), z = glyph(T, "z", "#2f7f7b"), perk = glyph(T, "!", "#c2492f");
     scene.add(m.root, shadow, z, perk);
-    const actor = { p, m, shadow, z, perk, hopAt: -1, seed: Math.random() * 7, at: new T.Vector3(), aside: { x: 0, z: 0 }, face: null, perch: "", leap: null, slept: false, stretchTo: 0, side: 1, touch: [] };
+    const actor = { p, m, shadow, z, perk, hopAt: -1, seed: Math.random() * 7, at: new T.Vector3(), from: new T.Vector3(), eye: [0, 0, 0], aside: { x: 0, z: 0 }, face: null, perch: "", leap: 0, spin: 0, pounced: false, leapUp: false, landed: false, slept: false, stretchTo: 0, side: 1, touch: [], what: { seed: 0 } };
+    actor.what.seed = actor.seed;
     // Unseen balls round the body and head, a little generous so small pets are easy to tap.
     for (const [r, x, y, long] of [[0.42, -0.05, 0.42, 1.6], [0.36, 0.6, 1, 1]]) { const t = new T.Mesh(new T.SphereGeometry(r, 10, 8), hidden); t.scale.x = long; t.position.set(x, y, 0); t.visible = false; t.userData.actor = actor; m.body.add(t); actor.touch.push(t); }
     actor.touch[1].position.set(0.05, 0.05, 0); m.bone.head.add(actor.touch[1]);
@@ -252,14 +302,14 @@ export async function start(api) {
   function portrait(m) {
     const w = 192, h = 144, set = new T.Scene(), eye = new T.PerspectiveCamera(20, w / h, 0.1, 20), key = new T.DirectionalLight(0xfff1dc, 2.4), c = document.createElement("canvas");
     key.position.set(-2, 4, 5); set.add(new T.HemisphereLight(0xffffff, 0xdcb28c, 2.2), key, m.root);
-    m.root.rotation.y = -0.62; movePet(m, { pose: "stand", dt: 1, time: 0, moved: 0, look: -0.35, lift: 0, wag: 0, blink: false, calm: true, seed: 0 });
+    m.root.rotation.y = -0.62; movePet(m, { pose: "stand", dt: 1, time: 0, look: -0.35, calm: true, seed: 0 });
     eye.position.set(0, 1.25, 4.7); eye.lookAt(-0.02, 0.66, 0); renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.render(set, eye);
     c.width = w; c.height = h; c.getContext("2d").drawImage(canvas, 0, 0); m.now = null; return c;
   }
   const ring = new T.Mesh(new T.RingGeometry(0.84, 0.9, 48).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0x2f7f7b, transparent: true, opacity: 0.75, depthWrite: false })); scene.add(ring);
   const toys = things(T, { add, mat, merge, scene, FOOD, WATER, at: { bin: where("bin"), jug: where("jug"), basket: where("basket") } }), ball = toys.ball;
   // Things on the floor that pets walk round: middle, and how far to keep off.
-  const BLOCKS = [[...where("bin"), 0.95, 0.6], [...where("basket"), 0.95, 0.6]];
+  const BLOCKS = [[...where("bin"), 0.95, 0.6], [...where("basket"), 0.95, 0.6], [5.15, -1.7, 1, 0.55]];
 
   let before = 0;                                                  // when the last frame was, 0 until the room has opened
   const drops = [];                                                // hearts and the falling leaf
@@ -271,101 +321,103 @@ export async function start(api) {
     m.position.set(x, y, z); if (kind === "heart") m.scale.setScalar(0.62); m.visible = false; scene.add(m); drops.push({ m, kind, x, y, at: performance.now() + wait });
   }
 
-  // Where a pet is this instant, part way through a walk included.
-  function spot(p, now) {
-    if (!p.moving || !p.walk) return place(p.fx, p.ft);
-    const k = clamp((now - p.walk.at) / p.walk.ms, 0, 1);
-    return place(mix(p.walk.fx, p.fx, k), mix(p.walk.ft, p.ft, k));
-  }
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), eyeAt = new T.Vector3(), cursor = { at: new T.Vector3(), time: -1e9 };
   let posed = 0;
   function pose(now) {
-    const calm = api.reduce(), turn = 0.18, dt = clamp((now - posed) / 1000, 0, 0.1), toy = api.ball(), tool = api.tool(), hand = tool && place(tool.fx, tool.ft); posed = now;
+    const calm = api.reduce(), dt = clamp((now - posed) / 1000, 0, 0.1), toy = api.ball(), tool = api.tool(), hand = tool && place(tool.fx, tool.ft); posed = now;
     const holding = toys.update({ tool: tool && { ...tool, x: hand[0], y: tool.h, z: hand[1] }, bowl: api.bowl, drinking: api.pets.some(p => p.meal === "water" && p.el.classList.contains("munch")), ballOut: toy.shown, dt, now, calm });
-    for (const a of actors) {
-      const p = a.p, m = a.m, on = p.el.classList, time = now / 1000, up = PERCH[p.perch], old = a.at.clone();
-      let [x, z] = up ? [up.x, up.z] : spot(p, now);
+    for (let i = 0; i < actors.length; i++) {
+      const a = actors[i], p = a.p, m = a.m, on = p.el.classList, time = now / 1000, up = PERCH[p.perch], oldX = a.at.x, oldY = a.at.y, oldZ = a.at.z, walk = p.moving && p.walk, along = walk ? clamp((now - walk.at) / walk.ms, 0, 1) : 1;
+      // Where it is this instant, part way through a walk included, and which way that walk goes.
+      const toX = (p.fx - 0.5) * SIZE.wide, toZ = SIZE.back + p.ft * SIZE.deep, fromX = walk ? (walk.fx - 0.5) * SIZE.wide : toX, fromZ = walk ? SIZE.back + walk.ft * SIZE.deep : toZ;
+      let x = up ? up.x : mix(fromX, toX, along), z = up ? up.z : mix(fromZ, toZ, along);
       const nest = up ? 9 : ((x - BED[0]) / 0.85) ** 2 + ((z - BED[1]) / 0.55) ** 2, floor = up ? up.y : 0.13 * smooth(1.3, 0.7, nest);
-      if ((p.perch || "") !== a.perch) { a.perch = p.perch || ""; a.leap = calm || a.face === null ? null : { from: old, at: now, up: !!up }; }
-      let face = up ? up.face : p.dir > 0 ? -0.5 - a.seed * 0.05 : -2.64 + a.seed * 0.05, moved = 0, what = p.pose === "walk" ? "stand" : p.pose === "pounce" ? "leap" : p.pose;
+      if ((p.perch || "") !== a.perch) { a.perch = p.perch || ""; a.leap = calm || a.face === null ? 0 : now; a.leapUp = !!up; a.from.copy(a.at); }
+      let face = up ? up.face : p.dir > 0 ? -0.5 - a.seed * 0.05 : -2.64 + a.seed * 0.05, what = p.pose === "walk" ? "stand" : p.pose === "pounce" ? "leap" : p.pose, crouch = 0, land = false, busyLegs = false;
       // Pets walking past each other go round instead of through.
       let sx = 0, sz = 0;
-      if (!up && !p.asleep && nest > 1.2 && !on.contains("munch")) for (const o of actors) {
-        if (o === a || o.perch || o.leap || !o.eye) continue;
+      if (!up && !p.asleep && nest > 1.2 && !on.contains("munch")) for (let k = 0; k < actors.length; k++) {
+        const o = actors[k]; if (o === a || o.perch || o.leap || o.face === null) continue;
         const dx = x + a.aside.x - o.at.x, dz = z + a.aside.z - o.at.z, near = 1 - Math.hypot(dx / 1.35, dz / 0.8);
         if (near <= 0) continue;
         const share = p.moving && !o.p.moving ? 1 : o.p.moving && !p.moving ? 0.1 : 0.6, l = Math.hypot(dx, dz) || 1;
         sx += (dx / l || 0) * near * 1.1 * share; sz += (Math.abs(dz) < 0.05 ? (a.seed > o.seed ? 1 : -1) : dz / l) * near * 0.9 * share;
       }
-      const wet = 1 - Math.hypot((x + a.aside.x + 2.92) / 1.05, (z + a.aside.z - 1.25) / 0.75);        // and stay out of the bowls
+      const wet = 1 - Math.hypot((x + a.aside.x - (FOOD[0] + WATER[0]) / 2) / 1.05, (z + a.aside.z - FOOD[1]) / 0.75);        // and stay out of the bowls
       if (!up && !p.busy && wet > 0) sz -= wet * 1.6;
-      if (!up && !p.hand) for (const [bx, bz, w, d] of BLOCKS) { const dx = x + a.aside.x - bx, dz = z + a.aside.z - bz, near = 1 - Math.hypot(dx / w, dz / d); if (near > 0) { sz += (dz > 0 && bz < 1 ? 1 : -1) * near * 0.9; sx += Math.sign(dx) * near * 0.5; } }
+      if (!up && !p.hand) for (let k = 0; k < BLOCKS.length; k++) { const q = BLOCKS[k], dx = x + a.aside.x - q[0], dz = z + a.aside.z - q[1], near = 1 - Math.hypot(dx / q[2], dz / q[3]); if (near > 0) { sz += (dz > 0 && q[1] < 1 ? 1 : -1) * near * 0.9; sx += Math.sign(dx) * near * 0.5; } }
       const soon = calm ? 1 : 1 - Math.exp(-dt * 3); a.aside.x += (sx - a.aside.x) * soon; a.aside.z += (sz - a.aside.z) * soon;
-      if (!up) { x = clamp(x + a.aside.x, -3.9, 3.9); z = clamp(z + a.aside.z, -1.6, 1.8); }
+      if (!up) { x = clamp(x + a.aside.x, -SIZE.wide / 2, SIZE.wide / 2); z = clamp(z + a.aside.z, SIZE.back + 0.15, SIZE.back + SIZE.deep - 0.1); }
       a.at.set(x, floor, z);
-      if (a.leap) {                                                // jumping up or down: rise first, or step off first
-        const k = clamp((now - a.leap.at) / 700, 0, 1), f = a.leap.from, rise = a.leap.up ? smooth(0, 0.75, k) : smooth(0.25, 1, k), go = a.leap.up ? smooth(0.2, 1, k) : smooth(0, 0.7, k);
-        a.at.set(mix(f.x, x, go), mix(f.y, floor, rise) + Math.sin(k * Math.PI) * 0.28, mix(f.z, z, go));
-        if (k < 0.75) { face = Math.atan2(f.z - z, x - f.x); what = "leap"; }
-        if (k >= 1) a.leap = null;
-      } else if (p.moving && p.walk) {
-        const [fx, fz] = place(p.walk.fx, p.walk.ft), [gx, gz] = place(p.fx, p.ft); moved = Math.hypot(a.at.x - old.x, a.at.z - old.z);
-        if (Math.hypot(gx - fx, gz - fz) > 0.1) face = Math.atan2(fz - gz, gx - fx);
-        if (moved > 0.5) moved = 0;
-        if (p.pose === "pounce" && !calm) { a.at.y += Math.sin(clamp((now - p.walk.at) / p.walk.ms, 0, 1) * Math.PI) * 0.4; moved = 0; }
+      if (a.leap) {                                              // jumping up or down: gather itself, spring, land and settle
+        const wind = a.leapUp ? 260 : 170, k = clamp((now - a.leap - wind) / (a.leapUp ? 560 : 500), 0, 1), f = a.from, rise = a.leapUp ? smooth(0, 0.78, k) : smooth(0.25, 1, k), go = a.leapUp ? smooth(0.12, 1, k) : smooth(0, 0.8, k);
+        a.at.set(mix(f.x, x, go), mix(f.y, floor, rise) + Math.sin(k * Math.PI) * 0.28, mix(f.z, z, go)); busyLegs = true;
+        if (k < 0.85) face = Math.atan2(f.z - z, x - f.x);
+        if (k === 0) { what = "stalk"; crouch = smooth(0, wind, now - a.leap); } else if (k < 0.92) what = "leap";
+        if (k >= 1) { a.leap = 0; land = true; }
+      } else if (walk) {
+        if (Math.hypot(toX - fromX, toZ - fromZ) > 0.1) face = Math.atan2(fromZ - toZ, toX - fromX);
+        // Going round something, or slowing beside it: point where it is really heading.
+        const vx = a.at.x - oldX, vz = a.at.z - oldZ; if (!calm && a.face !== null && Math.hypot(vx, vz) > 0.012) face += clamp(wrap(Math.atan2(-vz, vx) - face), -0.7, 0.7);
+        if (p.pose === "pounce" && !calm) { a.at.y += Math.sin(along * Math.PI) * 0.4; busyLegs = true; }
       }
+      if (a.pounced && p.pose !== "pounce") land = true; a.pounced = p.pose === "pounce";
+      const moving = walk && !busyLegs;
       if (on.contains("munch")) { const b = p.meal === "water" ? WATER : FOOD; what = "eat"; face = Math.atan2(z - b[1], b[0] - x); }
-      if (holding && !p.moving && (what === "stalk" || what === "reach")) face = Math.atan2(z - holding.z, holding.x - x);
-      if (what === "roll") a.side = Math.cos(face) > 0 ? 1 : -1;
+      if (what === "beg") face = p.dir > 0 ? -1.15 : -1.99;        // sits up facing us
+      if (holding && !p.moving && (what === "stalk" || what === "reach" || what === "beg") && !busyLegs) face = Math.atan2(z - holding.z, holding.x - x);
       if (p.asleep) { what = "sleep"; if (!a.slept) a.side = Math.cos(face) > 0 ? -1 : 1; }        // curls up toward us
-      else if (a.slept && !p.moving && !calm) a.stretchTo = now + 1900;                              // and stretches after a nap
+      else {
+        a.side = Math.cos(face) > 0 ? 1 : -1;                      // the paw nearer us does the washing, and rolling over shows us the belly
+        if (a.slept && !p.moving && !calm) a.stretchTo = now + 1900;                                 // and stretches after a nap
+      }
       a.slept = p.asleep;
-      if (!calm && what === "stand" && !p.busy && !moved && (time + a.seed * 9) % 47 < 1.9) a.stretchTo = Math.max(a.stretchTo, now + 100);
+      if (!calm && what === "stand" && !p.busy && !moving && (time + a.seed * 9) % 47 < 1.9) a.stretchTo = Math.max(a.stretchTo, now + 100);
       if (now < a.stretchTo && !p.moving && !p.busy && !up) what = "stretch";
-      a.face = a.face === null || calm ? face : a.face + wrap(face - a.face) * (1 - Math.exp(-dt * (a.leap ? 14 : 6)));
+      // Turning: only so fast, so the paws can step round. The head is told how far there is still to go, and leads.
+      const left = a.face === null || calm ? 0 : wrap(face - a.face);
+      if (a.face === null || calm) a.face = face; else { const go = clamp(left * (1 - Math.exp(-dt * (a.leap ? 14 : 9))), -7 * dt, 7 * dt); a.spin += (go - a.spin) * (1 - Math.exp(-dt * 16)); a.face = wrap(a.face + (Math.abs(a.spin) > Math.abs(left) ? left : a.spin)); }
 
-      // Looking around: at the ball, then at the pointer, otherwise wherever.
-      let look = calm ? 0 : Math.sin(time * 0.31 + a.seed * 3) * Math.sin(time * 0.13 + a.seed) * 0.7, lift = 0, target = null;
-      if (p.hand) target = p.hand; else if (holding && !(tool.kind === "ball" && what === "lie")) target = holding; else if (toy.shown && what !== "lie") target = ball.position; else if (!moved && now - cursor.time < 4000) target = cursor.at;
+      // Looking around: at the hand, then at what it holds, the ball, the pointer, otherwise wherever it likes.
+      let look = 0, lift = 0, target = null, seen = false; const chasing = p.hunt || (toy.shown && p.busy && !p.meal && !p.stroked), noticed = now - cursor.time < 4000;
+      if (p.hand) target = p.hand; else if (holding && !(tool.kind === "ball" && what === "lie")) target = holding; else if (toy.shown && toy.carry !== p && what !== "lie") target = ball.position; else if (!moving && noticed) target = cursor.at;
       m.bone.head.getWorldPosition(eyeAt);
       if (target && !calm) {
-        const dx = target.x - eyeAt.x, dy = target.y - eyeAt.y, dz = target.z - eyeAt.z, side = wrap(Math.atan2(-dz, dx) - a.face);
-        if (Math.abs(side) < 2) { look = clamp(side, -1.1, 1.1); lift = clamp(Math.atan2(dy, Math.hypot(dx, dz) + 0.3), -0.55, 0.5); }
+        const dx = target.x - eyeAt.x, dy = target.y - eyeAt.y, dz = target.z - eyeAt.z, aside = wrap(Math.atan2(-dz, dx) - a.face);
+        if (Math.abs(aside) < 2.2) { seen = true; look = clamp(aside, -1.1, 1.1); lift = clamp(Math.atan2(dy, Math.hypot(dx, dz) + 0.3), -0.55, 0.5); }
       }
-      // Being stroked: press up into the hand and close the eyes.
+      // Being stroked: lean over, and press up into the hand with whichever part it is on.
       let lean = 0; const loved = !!p.hand && what !== "sleep";
-      if (loved) { const s = Math.sin(wrap(Math.atan2(a.at.z - p.hand.z, p.hand.x - a.at.x) - a.face)); look = clamp(s, -0.6, 0.6) * (p.part === "back" ? 0.5 : 1); lift = p.part === "chin" ? 0.55 : p.part === "head" ? 0.22 : 0.05; if (what !== "roll") lean = calm ? 0 : -s * 0.1 + Math.sin(time * 3.2) * 0.02; }
-      if (what === "roll" || what === "sleep" || what === "eat" || what === "stretch" || what === "leap") look = lift = 0;
-      if (what === "eat" && !calm) lift = Math.sin(time * 14) * 0.08;
+      if (loved) { const s = Math.sin(wrap(Math.atan2(a.at.z - p.hand.z, p.hand.x - a.at.x) - a.face)); look = clamp(s, -0.6, 0.6); if (what !== "roll" && !calm) lean = -s * 0.13; }
 
       if (!on.contains("hop")) a.hopAt = -1; else if (a.hopAt < 0) a.hopAt = now;
       const hop = !calm && a.hopAt >= 0 ? Math.abs(Math.sin((now - a.hopAt) / 1000 * Math.PI * 2)) * 0.26 : 0;
       m.root.position.copy(a.at); m.root.position.y += hop; m.root.rotation.y = a.face;
-      movePet(m, { pose: what, dt, time, moved, look, lift, lean, wag: p.def.species === "dog" && (what === "happy" || loved || !!p.hunt || on.contains("perked")) ? 1 : 0, blink: p.asleep || loved || (!calm && (time + a.seed) % 5 > 4.84), side: a.side, calm, seed: a.seed });
-      m.root.updateMatrixWorld(true); m.bone.head.getWorldPosition(eyeAt); a.eye = [eyeAt.x, eyeAt.y, eyeAt.z];
-      if (toy.carry === p) ball.position.set(eyeAt.x + Math.cos(a.face) * 0.42, eyeAt.y - 0.16, eyeAt.z - Math.sin(a.face) * 0.42);   // carried in the mouth
+      const w = a.what; w.pose = what; w.dt = dt; w.time = time; w.look = look; w.lift = lift; w.lean = lean; w.side = a.side; w.calm = calm; w.turn = left; w.crouch = crouch; w.land = land;
+      w.free = !seen && !loved && !moving; w.shut = p.asleep; w.touch = loved ? p.part || "back" : ""; w.carry = toy.carry === p; w.lapping = p.meal === "water"; w.dark = 1 - Math.max(light.day, lampLevel * 0.6);
+      w.mood = p.asleep ? "sleepy" : loved || what === "happy" ? "happy" : chasing || what === "stalk" || what === "reach" || what === "leap" ? "playful" : seen || on.contains("perked") ? "curious" : what === "lie" && light.day < 0.3 ? "sleepy" : "calm";
+      w.wag = p.def.species === "dog" && !p.asleep ? (w.mood === "happy" ? 1 : on.contains("perked") || chasing ? 0.8 : p.busy || seen ? 0.4 : 0) : 0;
+      movePet(m, w);
+      m.root.updateMatrixWorld(true); m.bone.head.getWorldPosition(eyeAt); a.eye[0] = eyeAt.x; a.eye[1] = eyeAt.y; a.eye[2] = eyeAt.z;
+      if (toy.carry === p) m.bone.head.localToWorld(ball.position.copy(m.mouth));                                              // carried in the mouth
 
       a.shadow.visible = !a.leap; a.shadow.position.set(a.at.x, floor + 0.022, a.at.z); a.shadow.rotation.y = a.face; a.shadow.scale.set(what === "sit" ? 0.75 : 1, 1, up ? 0.3 : 0.45);
       if (p === api.selected()) { ring.visible = !a.leap; ring.position.set(a.at.x, floor + 0.026, a.at.z); ring.rotation.y = up ? 0 : a.face; ring.scale.set(up ? 0.55 : 1, 1, up ? 0.3 : 0.56); }
-      a.perk.visible = on.contains("perked"); a.perk.position.set(eyeAt.x, eyeAt.y + 0.68, eyeAt.z + 0.05); a.perk.rotation.y = yaw;
+      a.perk.visible = on.contains("perked"); a.perk.position.set(eyeAt.x, eyeAt.y + 0.68, eyeAt.z + 0.05); a.perk.rotation.y = swing;
       const zt = calm ? 0.5 : now / 3000 % 1;
-      a.z.visible = p.asleep; a.z.position.set(eyeAt.x + 0.1 + zt * 0.15, eyeAt.y + 0.38 + zt * 0.4, eyeAt.z + 0.1); a.z.rotation.y = yaw; a.z.material.opacity = Math.sin(zt * Math.PI);
+      a.z.visible = p.asleep; a.z.position.set(eyeAt.x + 0.1 + zt * 0.15, eyeAt.y + 0.38 + zt * 0.4, eyeAt.z + 0.1); a.z.rotation.y = swing; a.z.material.opacity = Math.sin(zt * Math.PI);
     }
     floatDust(now); popFinds(now);
     ball.visible = toy.shown || (!!tool && tool.kind === "ball");
-    if (toy.shown && !toy.carry) {                                  // thrown: up and over, two bounces, then a roll
-      const k = toy.from && !calm ? clamp((now - toy.at) / toy.ms, 0, 1) : 1, go = 1 - (1 - k) ** 2, e = place(toy.to.fx, toy.to.ft), s = toy.from ? place(toy.from.fx, toy.from.ft) : e, high = toy.from && toy.from.h || 0;
-      const y = !high ? Math.abs(Math.sin(k * Math.PI * 2)) * 0.1 * (1 - k) : k < 0.42 ? mix(high, 0, (k / 0.42) ** 2) + Math.sin(k / 0.42 * Math.PI) * 0.35 : k < 0.68 ? Math.sin((k - 0.42) / 0.26 * Math.PI) * 0.32 : k < 0.84 ? Math.sin((k - 0.68) / 0.16 * Math.PI) * 0.11 : 0;
-      ball.position.set(mix(s[0], e[0], go), 0.17 + y, mix(s[1], e[1], go)); ball.rotation.set(ball.position.z * 5, 0, -ball.position.x * 5);
-    }
+    if (toy.shown && !toy.carry) { const b = toy.where(); ball.position.set(b.x, 0.17 + b.y, b.z); ball.rotation.set(b.z * 5, 0, -b.x * 5); }
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i], age = (now - d.at) / 1000, life = d.kind === "heart" ? 1.3 : 1.8;
-      d.m.visible = age > 0; d.m.rotation.y = yaw;
+      d.m.visible = age > 0; d.m.rotation.y = swing;
       if (d.kind === "heart") d.m.position.y = d.y + (calm ? 0 : age * 0.7);
       else { d.m.position.y = Math.max(0.05, d.y - age * 1.2); d.m.position.x = d.x + Math.sin(age * 5) * 0.12; d.m.rotation.z = age * 3; }
       if (age > life) { scene.remove(d.m); drops.splice(i, 1); }
     }
-    yaw += (yawTo - yaw) * turn; pitch += (pitchTo - pitch) * turn; aim();
+    aim(dt);
   }
 
   /* ---------- size ---------- */
@@ -373,20 +425,20 @@ export async function start(api) {
   function resize() {
     const w = api.stage.clientWidth, h = api.stage.clientHeight; if (!w || !h) return;
     renderer.setPixelRatio(sharp); renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.fov = camera.aspect < 1.45 ? 26.8 : 27; camera.updateProjectionMatrix();
+    camera.aspect = w / h; camera.fov = clamp(Math.atan(0.42 / camera.aspect) * 360 / Math.PI, 24, 58); camera.updateProjectionMatrix(); cam = null;
   }
 
   /* ---------- taps and looking around ---------- */
   const targets = [];
   const target = (name, w, h, d, x, y, z) => { const m = box(w, h, d, INK, x, y, z, scene, false); m.visible = false; m.userData.tap = name; targets.push(m); };
   target("window", WIN.w + 1.2, WIN.h + 0.5, 0.3, WIN.x, WIN.y, BACK); target("plant", 0.8, 1.2, 0.7, PLANT.x, PLANT.y + 0.55, PLANT.z);
-  target("lamp", 0.8, 1.1, 0.6, lampAt.x, 1.7, lampAt.z); target("bed", 2.2, 0.35, 1.4, BED[0], 0.17, BED[1]);
+  target("lamp", 0.8, 1.1, 0.6, lampAt.x, 1.7, lampAt.z); target("bed", 2.3, 0.42, 1.6, BED[0], 0.21, BED[1]);
   // Things to pick up or fill, a little larger than they look so fingers can find them.
   { const [bx, bz] = where("bin"), [jx, jz] = where("jug"), [tx, tz] = where("basket");
     target("scoop", 0.8, 0.85, 0.85, bx, 0.42, bz); target("jug", 0.5, 0.7, 0.45, jx - 0.02, 0.33, jz); target("food", 0.66, 0.34, 0.66, FOOD[0], 0.17, FOOD[1]); target("water", 0.66, 0.34, 0.66, WATER[0], 0.17, WATER[1]);
     target("ball", 0.62, 0.62, 0.7, tx - 0.12, 0.3, tz); target("wand", 0.36, 1.15, 0.5, tx + 0.36, 0.62, tz); target("loose", 0.55, 0.5, 0.5, 0, 0, 0); }
   const HANDY = ["scoop", "jug", "food", "water", "ball", "wand", "loose"], loose = targets[targets.length - 1];
-  const ray = new T.Raycaster(), at = new T.Vector2();
+  const ray = new T.Raycaster(), at = new T.Vector2(), close = new T.Vector3();
   function find(e) {
     const r = canvas.getBoundingClientRect();
     at.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); ray.setFromCamera(at, camera);
@@ -398,25 +450,31 @@ export async function start(api) {
       if (pet.object === actor.touch[1]) part = pet.point.y < actor.eye[1] - 0.06 ? "chin" : "head";
       return { pet: actor.p, part, at: pet.point };
     }
-    return hits[0] ? { thing: hits[0].name } : {};
+    if (["lamp", "plant"].includes(hits[0]?.name) || api.tool()) return hits[0] ? { thing: hits[0].name } : {};
+    // Nothing right under the pointer: take the pet or thing whose middle is nearest, within a fingertip.
+    let best = null, reach = e.pointerType === "mouse" ? 8 : 26;
+    const nearest = (m, hit) => { m.getWorldPosition(close); const v = eyeAt.copy(close).project(camera), d = Math.hypot((v.x - at.x) * r.width, (v.y - at.y) * r.height) / 2; if (d < reach) { reach = d; best = hit(); } };
+    for (const a of actors) a.touch.forEach((t, i) => nearest(t, () => ({ pet: a.p, part: i ? "head" : "back", at: close.clone() })));
+    for (const t of targets) if (HANDY.includes(t.userData.tap)) nearest(t, () => ({ thing: t.userData.tap }));
+    return best || (hits[0] ? { thing: hits[0].name } : {});
   }
   // What is under the pointer, and the spot in the room that something held there would be over.
   const LOW = 0.35, DEEP = -1.5;
   function probe(e) {
     const hit = find(e), { origin: o, direction: d } = ray.ray; let t = d.y < -0.001 ? (LOW - o.y) / d.y : 1e9;
     if (o.z + d.z * t < DEEP) t = (DEEP - o.z) / d.z;               // past the floor: up in front of the back wall
-    const x = o.x + d.x * t, z = clamp(o.z + d.z * t, DEEP, 1.85);
-    return { ...hit, fx: x / 7.6 + 0.5, ft: (z + 1.75) / 3.45, h: clamp(o.y + d.y * t, LOW, 3) };
+    const x = o.x + d.x * t, z = clamp(o.z + d.z * t, DEEP, 2.5);
+    return { ...hit, fx: x / SIZE.wide + 0.5, ft: (z - SIZE.back) / SIZE.deep, h: clamp(o.y + d.y * t, LOW, 3) };
   }
   window.addEventListener("pointermove", e => {                     // pets notice the pointer
     if (e.target !== canvas || e.pointerType !== "mouse") return;
-    const hit = find(e), { origin: o, direction: d } = ray.ray; cursor.at.copy(d).multiplyScalar((2.2 - o.z) / d.z).add(o); cursor.time = performance.now();
+    const hit = find(e), { origin: o, direction: d } = ray.ray; cursor.at.copy(d).multiplyScalar(Math.max((2.2 - o.z) / d.z, cam[3] * 0.7)).add(o); cursor.time = performance.now();
     canvas.classList.toggle("over", !!(hit.pet || hit.thing));
   });
   let from = { yaw: 0, pitch: 0 };
   function look(dx, dy, tilt) {                                     // drag to look around; no arguments: a new drag starts here
     if (dx === undefined) { from = { yaw: yawTo, pitch: pitchTo }; return; }
-    yawTo = clamp(from.yaw - dx * 0.0022, -0.42, 0.42); if (tilt) pitchTo = clamp(from.pitch + dy * 0.008, -1.1, 1.6);
+    yawTo = clamp(from.yaw - dx * 0.0022, -0.42, 0.42); if (tilt) pitchTo = clamp(from.pitch + dy * 0.0012, -0.14, 0.2);
   }
 
   /* ---------- go ---------- */
