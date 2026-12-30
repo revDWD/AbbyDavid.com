@@ -81,7 +81,7 @@ export async function start(api) {
   const VIEWS = {
     room: { yaw: 0, tilt: 0.2, points: [[binX - 0.45, 0, -1.3], [WATER[0] - 0.4, 0, WATER[1]], [bedX + 1.15, 0, bedZ], [PERCH.treeLow.x + 0.55, 1.6, PERCH.treeLow.z], [PERCH.treeHigh.x, PERCH.treeHigh.y + 1.35, PERCH.treeHigh.z], [WIN.x, WIN.y + WIN.h / 2 + 0.6, BACK], [-4.7, 0, 2.3], [4.7, 0, 2.3]] },
     play: { yaw: 0, tilt: 0.25, points: [[RX - 3.2, 0, RZ - 1], [RX + 3.2, 0, RZ - 1], [RX - 2.7, 0, RZ + 1.4], [RX + 2.7, 0, RZ + 1.4], [RX, 2, RZ - 1.2]] },
-    food: { yaw: 0.3, tilt: 0.24, points: [[binX - 0.4, 0, -1.3], [binX, 1.7, -1.5], [WATER[0] - 0.35, 0, WATER[1] + 0.9], [FOOD[0] + 1.9, 0, FOOD[1]], [FOOD[0] + 0.9, 0, FOOD[1] + 1.2]] }
+    food: { yaw: 0.3, tilt: 0.24, points: [[binX - 0.4, 0, -1.3], [binX, 1.7, -1.5], [-5.8, 0, WATER[1] + 1], [FOOD[0] + 1.9, 0, FOOD[1]], [FOOD[0] + 0.9, 0, FOOD[1] + 1.2]] }
   };
   function petView(p) {
     const a = actors.find(a => a.p === p); if (!a) return VIEWS.room;

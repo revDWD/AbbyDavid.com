@@ -177,8 +177,8 @@
 .bin::before, .jug::before, .bowl::before { content: ""; position: absolute; inset: -9px -3px; }      /* a little larger than they look, for fingers */
 /* the cat tree: two posts with a cushion each, at the heights in PERCHES */
 .cattree { width: calc(var(--u) * 20px); border-top: calc(var(--u) * 2px) solid #2f7f7b; border-radius: 4px 4px 0 0; background: repeating-linear-gradient(#d8b783 0 4px, #b98f56 4px 6px) 50% 0 / calc(var(--u) * 4px) 100% no-repeat; }
-.cattree.low { left: calc(95% - var(--u) * 10px); top: calc(54.2% - var(--u) * 15.2px); height: calc(var(--u) * 15.2px + 2%); z-index: 6; }
-.cattree.high { left: calc(90% - var(--u) * 10px); top: calc(50.9% - var(--u) * 36px); height: calc(var(--u) * 36px + 4%); z-index: 5; }
+.cattree.low { left: calc(95% - var(--u) * 10px); top: calc(54.2% - var(--u) * 10.5px); height: calc(var(--u) * 10.5px + 2%); z-index: 6; }
+.cattree.high { left: calc(90% - var(--u) * 10px); top: calc(50.9% - var(--u) * 24.8px); height: calc(var(--u) * 24.8px + 4%); z-index: 5; }
 .basket i { position: absolute; cursor: grab; }
 .basket .weave { inset: 15% 0 0; background: repeating-linear-gradient(#d8b783 0 5px, #b98f56 5px 7px); border: 2px solid var(--ink); border-radius: 12% 12% 40% 40%; }
 .basket .toyball { left: 10%; top: -22%; width: calc(var(--u) * 5px); aspect-ratio: 1; border-radius: 50%; background: var(--coral); border: 2px solid var(--ink); }
@@ -307,7 +307,7 @@
 @media (hover: hover) { .actions button:hover { border-color: var(--accent); } }
 /* other ways to do the same thing: quieter than the five, but as easy to press */
 .more { display: flex; flex-wrap: wrap; gap: 0 1.1rem; min-height: 2.75rem; margin: -0.4rem 0; }
-.more button { min-height: 2.75rem; padding: 0; font: 400 0.95rem var(--sans); color: var(--ink); background: none; border: 0; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.3em; cursor: pointer; touch-action: manipulation; }
+.more button { min-width: 2.75rem; min-height: 2.75rem; text-align: left; padding: 0; font: 400 0.95rem var(--sans); color: var(--ink); background: none; border: 0; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.3em; cursor: pointer; touch-action: manipulation; }
 @media (hover: hover) { .more button:hover { text-decoration-thickness: 2px; } }
 .say { margin: 0; min-height: 2.8em; font-size: 1rem; }
 .ambient { margin: 0; min-height: 2.6em; color: var(--muted); font: italic 1.05rem/1.4 var(--serif); }

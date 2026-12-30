@@ -479,7 +479,7 @@ export function movePet(m, what) {
   } else if (name === "reach") { up2 = up3 = 1; paddle = Math.sin(t * 9) * alive; }
   else if (name === "leap") { up0 = up1 = up2 = up3 = 1; ear = 0.12; }
   else if (name === "roll") { up0 = up1 = up2 = up3 = 1; paddle = Math.sin(t * 2.4) * alive; low = 0.35; lid = Math.max(lid, 0.35); }
-  else if (name === "eat") { nod = Math.sin(t * 12) * 0.04 * alive + d.muzzle.long * 1.1; jaw = (cat ? 0.12 : 0.18) * (0.5 + 0.5 * Math.sin(t * 12 + 1)); lid = Math.max(lid, 0.35); look = 0; lift = 0; tilt = Math.sin(t * 2.1) * 0.07 * alive; if (what.lapping) { tongue = 0.5 + 0.5 * Math.sin(t * 16); jaw = 0.16; } else tongue = 0; }
+  else if (name === "eat") { nod = Math.sin(t * 12) * 0.04 * alive + d.muzzle.long * 1.1; jaw = (cat ? 0.12 : 0.18) * (0.5 + 0.5 * Math.sin(t * 12 + 1) * alive); lid = Math.max(lid, 0.35); look = 0; lift = 0; tilt = Math.sin(t * 2.1) * 0.07 * alive; if (what.lapping) { tongue = 0.5 + 0.5 * Math.sin(t * 16) * alive; jaw = 0.16; } else tongue = 0; }
   else if (name === "sleep") { look = lift = tilt = 0; shut = 1; ear = 0.1; out = 0.15; jaw = tongue = 0; }
   else if (name === "stalk") { const ready = what.mood === "playful" ? 1 : 0.4; sideways = Math.sin(t * 15) * 0.012 * alive * ready * (going ? 0 : 1) * hump(0.2, 0.4, 0.8, 1, t * 0.45 % 1); }
   if (name === "stretch") { shut = hump(0.2, 0.5, 1.2, 1.6, u); jaw = cat ? 0 : 0.35 * shut; ear = 0.3 * shut; look = lift = 0; }

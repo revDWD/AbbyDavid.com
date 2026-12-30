@@ -132,7 +132,8 @@
   // The flat room is a little wider than fx 0 to 1, so that what stands at the sides fits in: these go from fx to pixels and back.
   function across(fx) { return (fx + 0.06) / 1.12 * W; }
   function backAcross(x) { return x / W * 1.12 - 0.06; }
-  function footY(p) { var up = PERCHES[p.perch]; return up ? floorTop + (up.z - SIZE.back) / SIZE.deep * floorH - up.y * 16 * U : floorTop + p.ft * floorH; }
+  // Heights in PERCHES are for the 3D room; the flat one is lower, so 11 (also in .cattree) keeps the top cat's ears in the picture.
+  function footY(p) { var up = PERCHES[p.perch]; return up ? floorTop + (up.z - SIZE.back) / SIZE.deep * floorH - up.y * 11 * U : floorTop + p.ft * floorH; }
   function place(p) {
     var up = PERCHES[p.perch], x = Math.max(-6 * U, Math.min(W - 26 * U, across(up ? up.x / SIZE.wide + 0.5 : p.fx) - 16 * U));
     var y = footY(p) - 22 * U;
@@ -265,7 +266,10 @@
     var s = SPOTS.front;
     if (p.busy || p.asleep || (!p.perch && unitsApart(p, s) < 0.9)) return;
     makeRoom(p, s.fx, s.ft); p.nextAt = Date.now() + rand(9000, 15000);
-    walkTo(p, s.fx, s.ft, function () { settle(p, "sit"); if (then) then(); }, { place: "front", speed: 1.4 });
+    // Someone who can't move yet, such as a pet still being stroked, keeps the spot: sit beside them.
+    var there = pets.filter(function (o) { return o !== p && o.busy && !o.perch && unitsApart(o, s) < 1.6; })[0];
+    if (there) s = { fx: there.fx + (p.fx > there.fx ? 0.18 : -0.18), ft: s.ft };
+    walkTo(p, s.fx, s.ft, function () { settle(p, "sit"); if (then) then(); }, { place: there ? "" : "front", speed: 1.4 });
   }
   function settle(p, pose, dir) {
     if (dir) setDir(p, dir);
@@ -531,7 +535,10 @@
     else if (kind !== "jug" && !sel.busy && !sel.asleep) perk(sel);
     if (GOES[kind]) waitBy(sel);
     restTool(); setButtons();
-    lookAt(GOES[kind] ? "food" : kind === "treat" ? "pet" : "play", chosen);
+    // A drag from the bin to the bowl has to land where it was aimed, so then the view waits until the hand lifts (handUp).
+    var held = tool, view3 = GOES[kind] ? "food" : kind === "treat" ? "pet" : "play";
+    if (!grab) lookAt(view3, chosen);
+    else if (!GOES[kind] || focus.mode !== "room") setTimeout(function () { if (tool === held) lookAt(view3, chosen); }, 500);
     return true;
   }
   // While the scoop or the jug is out, the chosen pet sits near the bowls, where it can be offered something.
@@ -1072,7 +1079,7 @@
     if (!mine()) return;
     var kind = tool.kind, goal = GOES[kind], f;
     if (goal) {
-      if (hit.thing === goal || unitsApart(hit, PLACES[goal]) < 0.5) pour();
+      if (hit.thing === goal || unitsApart(hit, PLACES[goal]) < 1) pour();
       else if (kind === "scoop" && hit.pet) { if (!offer(hit.pet) && dragged) goHome(); }
       else goHome();
     } else if (kind === "ball") {
@@ -1127,6 +1134,7 @@
     } else if (g.kind === "held") useTool(hit, g.moved);
     else if (!g.moved && TAPS[g.hit.thing]) TAPS[g.hit.thing]();
     else if (!g.moved && !g.hit.thing) lookAt("room");
+    if (tool && !tool.leaving && GOES[tool.kind]) lookAt("food");
     grab = null;
   }
   function handOff(e) {
