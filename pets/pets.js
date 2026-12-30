@@ -1,7 +1,7 @@
 /* The pets' living room: what the pets do, and what visitors can do with them. Plain JavaScript, no backend.
    Visitors' data lives only in their own browser (localStorage).
 
-   To change a pet's photo: replace /assets/pets/photos/<name>.jpg (square, no location data) or set `photo` below.
+   To change a pet's photo: replace /assets/pets/photos/<name>.jpg (square, no location data) or set `photo` below; it is the picture on that pet's button.
    To change a pet's pixel art, edit/replace /assets/pets/<name>.svg (8 frames of 32x24, two rows: right, left). */
 (function () {
   "use strict";
@@ -15,6 +15,23 @@
     { id: "svetlana", name: "Svetlana", kind: "Cat",       species: "cat", photo: "/assets/pets/photos/svetlana.jpg" }
   ];
   var SISTERS = ["elda", "svetlana"];
+  // How each one is, as David described them (Dec 2026). The behaviour below reads only this table.
+  // pace: walking speed. roam, sleep, lounge: how often. gap: time between doings. join: keenness to join a game (0 never).
+  var TRAITS = {
+    jack: { pace: 1, roam: 1, gap: 1, sleep: 1, lounge: 1, join: 1, greets: true, seeks: true, rolls: true,      // a lovable chihuahua
+      called: "{n} trots right over.",
+      lines: { pet: ["{n} wags and wags.", "{n} leans into your hand.", "{n} is very glad of you."], play: ["{n} brings it right to you.", "{n} pounces on it, tail going."] } },
+    albert: { pace: 1, roam: 0.8, gap: 1, sleep: 1, lounge: 1, join: 0.6, shy: true,                              // very shy
+      called: "{n} peeks over at you.",
+      lines: { pet: ["{n} relaxes, little by little.", "{n} leans in, softly."], play: ["{n} gives it a careful tap.", "{n} has a go."] } },
+    elda: { pace: 1.25, roam: 2.5, gap: 0.55, sleep: 0.5, lounge: 0.5, join: 2.4, climbs: true, dashes: true, leaps: true,   // very active
+      called: "{n} is on the way, quick as anything.",
+      lines: { pet: ["{n} leans in, only for a moment still.", "{n} starts purring."], play: ["{n} springs on it.", "{n} is all paws."] } },
+    svetlana: { pace: 0.6, roam: 0.15, gap: 1.6, sleep: 2.5, lounge: 2.5, join: 0, lazy: true,                    // takes it easy
+      called: "{n} ambles over, in no hurry.",
+      lines: { pet: ["{n} purrs, deeply comfortable.", "{n} settles in closer."], feed: ["Crunch. Unhurried.", "{n} enjoys every bite."], treat: ["{n} takes it, very politely."],
+        drink: ["Lap, lap, lap.", "{n} has a long, slow drink."], play: ["{n} gives it one easy pat.", "{n} taps it, nice and cosy."] } }
+  };
 
   var KEY = "abbydavid-pets-v1";
   var WKEY = "abbydavid-weather-v1";
@@ -145,6 +162,10 @@
   /* ---------- pets ---------- */
   // Poses only the 3D pets have, and the nearest pixel one for the flat room.
   var FLAT = { arch: "happy", reach: "happy", pounce: "happy", stalk: "lie", roll: "lie", groom: "sit", yawn: "sit", scratch: "sit", shake: "stand", beg: "sit", knead: "sit" };
+  function trait(p) { return TRAITS[p.def.id]; }
+  // A shy pet keeps a little distance until the visit has warmed them up. Kept in memory only, never shown.
+  function wary(p) { return !!trait(p).shy && p.warm < 1; }
+  function warmer(p, by) { if (by) p.warm = Math.min(1, p.warm + by); }
   function setPose(p, pose) {
     p.pose = pose;
     p.px.dataset.pose = FLAT[pose] || pose; p.px.dataset.act = pose;
@@ -161,7 +182,7 @@
       stage.insertBefore(el, $("ball"));
       var h = SPOTS[HOMES[i]] || PERCHES[HOMES[i]];
       var p = { def: def, el: el, px: el.querySelector(".px"), fx: h.fx, ft: h.ft, dir: 1, pose: "stand", asleep: false, place: HOMES[i], perch: PERCHES[HOMES[i]] ? HOMES[i] : "",
-                moving: false, busy: false, nextAt: Date.now() + rand(3000, 12000), timer: 0, token: 0, taps: [] };
+                moving: false, busy: false, warm: 0, hesitate: 0, nextAt: Date.now() + rand(3000, 12000), timer: 0, token: 0, taps: [] };
       p.px.style.setProperty("--d", (-rand(0, 5)).toFixed(1) + "s");
       setPose(p, h.pose || "sit"); setDir(p, h.dir || 1);
       if (periodNow() === "night" && HOMES[i] !== "front" && !reduce && Math.random() < 0.5) sleep(p);
@@ -177,7 +198,7 @@
     return { fx: p.walk.fx + (p.fx - p.walk.fx) * k, ft: p.walk.ft + (p.ft - p.walk.ft) * k };
   }
   function stop(p) {                        // halt right here
-    clearTimeout(p.timer);
+    clearTimeout(p.timer); p.hesitate = 0;
     if (p.moving && p.walk) { var at = posNow(p); p.fx = at.fx; p.ft = at.ft; jump(p); }
     p.moving = false;
   }
@@ -203,7 +224,8 @@
       p.timer = setTimeout(function () { if (done) done(); }, 0);
       return;
     }
-    var dur = how.ms ? how.ms / 1000 : Math.max(0.5 / (how.speed || 1), dist / (1.25 * (how.speed || 1)));
+    var speed = (trait(p).lazy ? Math.min(how.speed || 1, 1) : how.speed || 1) * trait(p).pace;      // the easygoing one never runs
+    var dur = how.ms ? how.ms / 1000 : Math.max(0.5 / speed, dist / (1.25 * speed));
     p.walk = { fx: from.fx, ft: from.ft, at: performance.now(), ms: dur * 1000 };
     p.moving = true; setPose(p, how.pose || "walk");
     p.el.style.transitionDuration = dur.toFixed(2) + "s";
@@ -213,16 +235,26 @@
     p.timer = setTimeout(function () { p.moving = false; setZ(p); if (done) done(); }, dur * 1000 + 40);
   }
 
+  // Walks there; a wary pet does it in two goes, stopping partway to look.
+  function approach(p, fx, ft, done, how) {
+    var from = posNow(p);
+    if (!wary(p) || unitsApart(from, { fx: fx, ft: ft }) < 1.2) { walkTo(p, fx, ft, done, how); return; }
+    p.hesitate = Date.now() + 8000;
+    walkTo(p, from.fx + (fx - from.fx) * 0.55, from.ft + (ft - from.ft) * 0.55, function () {
+      setPose(p, "stand"); setDir(p, fx > p.fx ? 1 : -1); say("{n} stops partway and looks.", p);
+      p.timer = setTimeout(function () { p.hesitate = 0; walkTo(p, fx, ft, done, how); }, reduce ? 0 : 1500);
+    }, how);
+  }
   // A clear bit of floor in the open middle of the room.
   function freeSpot(p) {
     var best = null;
     for (var i = 0; i < 12; i++) {
-      best = { fx: rand(0.36, 0.66), ft: rand(0.42, 0.8) };
+      best = wary(p) ? { fx: Math.random() < 0.5 ? rand(0.2, 0.3) : rand(0.7, 0.8), ft: rand(0.35, 0.6) } : { fx: rand(0.36, 0.66), ft: rand(0.42, 0.8) };
       if (pets.every(function (o) { return o === p || o.perch || unitsApart(best, o) > 1.7; })) break;
     }
     return best;
   }
-  function perchNames(p) { return p.def.species !== "cat" ? [] : view ? Object.keys(PERCHES) : ["treeLow", "treeHigh"]; }
+  function perchNames(p) { return p.def.species !== "cat" || trait(p).lazy ? [] : view ? Object.keys(PERCHES) : ["treeLow", "treeHigh"]; }
   function where(name) { return SPOTS[name] || PERCHES[name]; }
   // Two pets never share a spot: it counts as taken as soon as someone sets off for it.
   function taken(p, name) {
@@ -241,7 +273,9 @@
   // Off to a free place at the edge of the room.
   function goEdge(p) {
     var free = ["window", "plant", "side", "bed"].concat(perchNames(p)).filter(function (n) { return n !== p.place && !taken(p, n); });
-    var clear = free.filter(function (n) { return !inTheWay(p, where(n)); }), name = pick(clear.length ? clear : free);
+    var clear = free.filter(function (n) { return !inTheWay(p, where(n)); }), from = clear.length ? clear : free;
+    if (trait(p).climbs) from = from.concat(from.filter(function (n) { return PERCHES[n]; }), from.filter(function (n) { return PERCHES[n]; }));
+    var name = trait(p).lazy && from.indexOf("bed") >= 0 ? "bed" : pick(from);
     if (name) goPlace(p, name);
   }
   function goPlace(p, name, then) {
@@ -263,13 +297,19 @@
   }
   // The chosen pet comes to the front of the rug.
   function comeForward(p, then) {
-    var s = SPOTS.front;
+    var s = SPOTS.front, shy = wary(p);
+    if (shy) s = { fx: s.fx + (p.fx > s.fx ? 0.11 : -0.11), ft: 0.58 };      // near, but not too near
     if (p.busy || p.asleep || (!p.perch && unitsApart(p, s) < 0.9)) return;
     makeRoom(p, s.fx, s.ft); p.nextAt = Date.now() + rand(9000, 15000);
     // Someone who can't move yet, such as a pet still being stroked, keeps the spot: sit beside them.
     var there = pets.filter(function (o) { return o !== p && o.busy && !o.perch && unitsApart(o, s) < 1.6; })[0];
     if (there) s = { fx: there.fx + (p.fx > there.fx ? 0.18 : -0.18), ft: s.ft };
-    walkTo(p, s.fx, s.ft, function () { settle(p, "sit"); if (then) then(); }, { place: there ? "" : "front", speed: 1.4 });
+    (then ? walkTo : approach)(p, s.fx, s.ft, function () {
+      settle(p, "sit");
+      if (then) then();
+      else if (shy) say("{n} comes a little closer.", p);
+      else if (trait(p).shy) { say("{n} comes straight over and leans in.", p); act(p, "arch", 1800, function () { settle(p, "sit"); }); }
+    }, { place: there ? "" : "front", speed: 1.4 });
   }
   function settle(p, pose, dir) {
     if (dir) setDir(p, dir);
@@ -290,14 +330,14 @@
   function hold(p, pose, ms, line) {
     return function (next) { if (line) say(line, p); clearTimeout(p.timer); setPose(p, pose); p.timer = setTimeout(next, reduce ? Math.min(ms, 500) : ms); };
   }
-  function say(line, p) { $("say").textContent = p ? line.replace("{n}", p.def.name) : line; }
+  function say(line, p) { $("say").textContent = p ? line.replace(/\{n\}/g, p.def.name) : line; }
   // Done with something: a small contented habit, then back to resting.
   function unwind(p) {
     if (p.busy || p.moving) return;
     var cat = p.def.species === "cat", what = pick(cat ? ["groom", "groom", "yawn"] : ["shake", "shake", "yawn"]);
     if (p !== sel) { act(p, what, IDLE[what], function () { settle(p, "sit"); retire(p); }); return; }
     var there = function () { act(p, what, IDLE[what], function () { settle(p, "sit"); }); };
-    if (unitsApart(p, SPOTS.front) > 1.9) comeForward(p, there); else there();
+    if (!trait(p).lazy && unitsApart(p, SPOTS.front) > 1.9) comeForward(p, there); else there();
   }
 
   /* ---------- calm autonomous behavior ---------- */
@@ -314,15 +354,18 @@
   function think(p) {
     var now = Date.now();
     if (p.busy || p.moving || now < p.nextAt) return;
-    p.nextAt = now + (Math.random() < 0.3 ? rand(20000, 40000) : rand(7000, 18000));
+    var t = trait(p);
+    p.nextAt = now + (Math.random() < 0.3 ? rand(20000, 40000) : rand(7000, 18000)) * t.gap;
     if (p.asleep) { act(p, "yawn", 2500); return; }          // wake up on their own schedule
     var night = periodNow() === "night", cat = p.def.species === "cat", mine = p === sel && focus.mode !== "room";
     var still = now > roamAt && !pets.some(function (o) { return o.moving; });     // one pet on the move at a time
     if (p !== sel && (!p.place || p.place === "front")) { if (still) { roamAt = now + 6000; retire(p); } else p.nextAt = now + 2000; return; }
+    if (t.lazy && p !== sel && p.place !== "bed" && still && !tool && !taken(p, "bed") && !inTheWay(p, SPOTS.bed) && Math.random() < 0.6) { roamAt = now + 6000; goPlace(p, "bed"); return; }
     var roams = still && !mine && !tool, open = roams && focus.mode === "room";
-    var table = [["nothing", 3], ["sit", 2], ["lie", night ? 3 : 2], ["look", p.perch ? 0 : 1.5],
+    var table = [["nothing", 3], ["sit", 2], ["lie", (night ? 3 : 2) * t.lounge], ["look", p.perch ? 0 : 1.5],
                  ["groom", cat ? 2.5 : 0], ["knead", cat && !p.perch ? 0.8 : 0], ["scratch", p.perch ? 0 : cat ? 0.5 : 1.5], ["yawn", night ? 2 : 1], ["shake", p.perch ? 0 : cat ? 0.2 : 0.7],
-                 ["sleep", mine ? 0 : night ? 5 : 1.2], ["move", roams ? (night ? 1.5 : 3) : 0],
+                 ["sleep", mine ? 0 : (night ? 5 : 1.2) * t.sleep], ["move", roams ? (night ? 1.5 : 3) * t.roam : 0],
+                 ["dash", t.dashes && open && !p.perch ? 1.5 : 0], ["visit", t.seeks && open && p.place !== "front" && !taken(p, "front") ? 1.2 : 0],
                  ["snack", open && helpings() > 0 && seatFree("food", 0) ? 2 : 0], ["drink", open && seatFree("water", 0) ? 0.5 : 0]];
     var total = table.reduce(function (a, r) { return a + r[1]; }, 0), roll = Math.random() * total, what = "nothing";
     for (var i = 0; i < table.length; i++) { roll -= table[i][1]; if (roll <= 0) { what = table[i][0]; break; } }
@@ -332,12 +375,18 @@
     else if (IDLE[what]) act(p, what, IDLE[what]);
     else if (what === "sleep") {
       p.nextAt = now + rand(40000, 90000);
-      if (p !== sel && still && !tool && !taken(p, "bed") && !inTheWay(p, SPOTS.bed) && Math.random() < 0.5) { roamAt = now + 6000; goPlace(p, "bed", function () { sleep(p); }); }
+      if (p !== sel && still && !tool && !taken(p, "bed") && !inTheWay(p, SPOTS.bed) && Math.random() < (t.lazy ? 0.9 : 0.5)) { roamAt = now + 6000; goPlace(p, "bed", function () { sleep(p); }); }
       else sleep(p);
     } else if (what === "move") {
       roamAt = now + 6000;
       if (p !== sel) goEdge(p);
       else { var s = freeSpot(p); walkTo(p, s.fx, s.ft, function () { settle(p); }, { place: "front", speed: 0.85 }); }
+    } else if (what === "dash") {
+      roamAt = now + 6000; note(p.def.name + " dashes across the rug.");
+      walkTo(p, p.fx < 0.5 ? 0.72 : 0.28, rand(0.55, 0.75), function () { goEdge(p); }, { speed: 2.4 });
+    } else if (what === "visit") {
+      roamAt = now + 6000; note(p.def.name + " comes over to see you.");
+      walkTo(p, SPOTS.front.fx, SPOTS.front.ft, function () { settle(p, "sit"); perk(p); p.nextAt = Date.now() + rand(15000, 25000); }, { place: "front" });
     } else if (what === "snack") meal(p, "food", 0);
     else if (what === "drink") meal(p, "water", 0);
   }
@@ -345,6 +394,7 @@
 
   function tick() {
     if (paused || reduce) return;
+    if (!tool && Date.now() - touchedAt > 6000) pets.forEach(function (p) { if (!p.busy) warmer(p, 0.012); });      // quiet company helps
     pets.slice().sort(function () { return Math.random() - 0.5; }).forEach(think);
   }
 
@@ -356,8 +406,13 @@
       b.type = "button"; b.dataset.id = def.id;
       b.setAttribute("aria-label", "Select " + def.name);
       b.setAttribute("aria-pressed", "false");
-      b.innerHTML = '<span class="px ' + def.id + '" data-pose="stand" aria-hidden="true"></span><span></span>';
+      b.innerHTML = '<img class="mug" alt="" width="84" height="84"><span></span>';
       b.lastChild.textContent = def.name;
+      var img = b.firstChild, drawn = function () {       // no photo: the pet's drawing instead
+        var s = document.createElement("span"); s.className = "px " + def.id; s.dataset.pose = "stand"; s.setAttribute("aria-hidden", "true");
+        if (img.parentNode) img.replaceWith(s);
+      };
+      if (def.photo) { img.onerror = drawn; img.src = def.photo; } else drawn();
       b.addEventListener("click", function () { choose(def.id); });
       box.appendChild(b);
     });
@@ -379,7 +434,8 @@
     }
     topic = "pet"; setButtons(); lookAt("pet", sel);
     if (old !== sel) retire(old);
-    if (sel.asleep) $("say").textContent = sel.def.name + " is asleep."; else comeForward(sel);
+    if (sel.asleep) $("say").textContent = sel.def.name + " is asleep.";
+    else { if (!sel.busy && (sel.perch || unitsApart(sel, SPOTS.front) >= 0.9)) say(trait(sel).called, sel); comeForward(sel); }
   }
   function select(id) {
     sel = byId(id);
@@ -393,8 +449,6 @@
     Array.prototype.forEach.call(document.querySelectorAll("#actions button, #more button"), function (b) { if (labels[b.dataset.act]) b.setAttribute("aria-label", labels[b.dataset.act]); });
     setButtons();
     $("say").textContent = "";
-    var ph = $("photo");
-    if (sel.def.photo) { ph.src = sel.def.photo; ph.alt = "Photo of " + n; ph.hidden = false; } else { ph.hidden = true; ph.removeAttribute("src"); }
     renderHearts();
     state.sel = sel.def.id; save();
   }
@@ -447,7 +501,8 @@
     if (a < MAX_HEARTS) state.pets[p.def.id] = a + 1;
     state.last = Date.now(); save();
     if (p === sel) renderHearts();
-    $("say").textContent = (line || pick(LINES[p.def.species][kind])).replace("{n}", n) + maybeFind(p);
+    warmer(p, { pet: 0.5, treat: 0.5, feed: 0.25, drink: 0.1, play: 0.2 }[kind]);
+    $("say").textContent = (line || pick(trait(p).lines[kind] || LINES[p.def.species][kind])).replace(/\{n\}/g, n) + maybeFind(p);
     if (Math.random() < 0.08) { var ev = pick(EVENTS); note(ev.text); if (ev.find) addFind(ev.find); }
   }
   // Answers a button press right away; the hearts and the rest follow once the pet arrives.
@@ -607,7 +662,7 @@
     var free = pets.filter(function (p) { return p !== chosen && !p.busy && !p.asleep; }).sort(function (a, b) {
       return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || unitsApart(a, at) - unitsApart(b, at);
     });
-    var list = (chosen ? [chosen].concat(free) : free).slice(0, kind === "food" && helpings() > 1 && Math.random() < 0.25 ? 2 : 1);
+    var list = (chosen && !chosen.asleep ? [chosen].concat(free) : free).slice(0, kind === "food" && helpings() > 1 && Math.random() < 0.25 ? 2 : 1);
     if (!list.length) { $("say").textContent = "The bowl is ready for whenever someone wants it."; return; }
     if (kind === "water") { sip(list[0]); return; }
     var first = list[0].def.name;
@@ -671,14 +726,14 @@
     if (paused || !tool || tool.kind !== "treat" || tool.eaten || tool.leaving) return;
     var p = tool.who, c = p.coax, f = toolNow(), now = Date.now();
     if (!c) { goHome(); return; }           // called away
-    if (tool.wait) return;                  // the hand isn't out yet
+    if (tool.wait || p.hesitate > now) return;      // the hand isn't out yet, or the pet is still making up its mind
     if (p.moving && !p.walk) return;        // still jumping down
     var here = posNow(p), d = unitsApart(here, f), side = here.fx > f.fx ? 1 : -1;
     if (p.perch || d > 1.45) {
       var goal = { fx: Math.max(0.06, Math.min(0.94, f.fx + side * 0.088)), ft: Math.max(0.12, Math.min(0.9, f.ft - 0.05)) };
       if (p.moving && c.goal && unitsApart(c.goal, goal) < 0.4) return;
       c.goal = goal; c.asked = 0;
-      makeRoom(p, goal.fx, goal.ft); walkTo(p, goal.fx, goal.ft, null, { speed: 1.6 });
+      makeRoom(p, goal.fx, goal.ft); approach(p, goal.fx, goal.ft, null, { speed: 1.6 });
       return;
     }
     if (p.moving) return;
@@ -753,13 +808,13 @@
     path.push([x / w, z / d, 0]); return path;
   }
   // power: how hard (0 to 1). Left out, it is thrown so that it comes to rest at `to`.
-  function sendBall(from, to, power) {
+  function sendBall(from, to, power, open) {      // open: a gentle roll that nothing turns aside
     var reach = 0.6, path;
     if (power === undefined) for (var i = 0; i < 3; i++) {
       path = flight(from, to, reach, true); var end = path[path.length - 1], want = unitsApart(from, to), got = unitsApart(from, { fx: end[0], ft: end[1] });
       if (got > 0.05) reach = Math.max(0.1, Math.min(1.6, reach * want / got));
     } else reach = 0.85 + power * 0.3;
-    path = flight(from, to, reach);
+    path = flight(from, to, reach, open);
     var stop = path[path.length - 1];
     clearTimeout(ballTimer);
     ballAt.shown = true; ballAt.carry = null; ballAt.path = path; ballAt.from = { fx: from.fx, ft: from.ft, h: from.h || 0 }; ballAt.to = { fx: stop[0], ft: stop[1] };
@@ -782,12 +837,15 @@
     var n = toolNow();
     dropTool();
     to = inRoom(to);
-    if (power === undefined) SOLID.forEach(function (s) { if (unitsApart(to, s) < s.r + 0.3) to.ft = s.ft + (s.r + 0.35) / SIZE.deep; });      // not on top of things
-    sendBall(n, to, power); lookAt("play");
+    var open = !!chosen && trait(chosen).lazy;      // rolled over to the easygoing one
+    if (power === undefined && !open) SOLID.forEach(function (s) { if (unitsApart(to, s) < s.r + 0.3) to.ft = s.ft + (s.r + 0.35) / SIZE.deep; });      // not on top of things
+    sendBall(n, to, power, open); lookAt("play");
     var free = pets.filter(function (p) { return !p.busy && !p.asleep && (p === sel || !p.perch); }).sort(function (a, b) { return unitsApart(a, to) - unitsApart(b, to); });
-    var p = chosen || (free.indexOf(sel) >= 0 ? sel : free[0]);
+    var p = chosen || (free.indexOf(sel) >= 0 ? sel : free.filter(function (o) { return !trait(o).lazy; })[0] || free[0]);
     if (!p) { restBall(); return; }
-    var other = free.filter(function (o) { return o !== p && !o.moving; })[0], joins = other && Math.random() < 0.25;
+    var others = free.filter(function (o) { return o !== p && !o.moving; });
+    var keen = others.map(function (o) { return { o: o, n: trait(o).join * Math.random() }; }).sort(function (a, b) { return b.n - a.n; })[0];
+    var joins = !!keen && !trait(p).lazy && Math.random() < 0.25 * trait(keen.o).join, other = joins ? keen.o : others[0];
     chase(p, joins ? other : null);
     if (other && !joins) {                  // the nearest of the others looks on from where it is
       setDir(other, ballAt.to.fx > other.fx ? 1 : -1); other.nextAt = Math.max(other.nextAt, Date.now() + 9000);
@@ -795,7 +853,27 @@
     }
   }
   function beside(p, s) { return s.fx + (p.fx > s.fx ? 1 : -1) * 0.7 / SIZE.wide; }
+  // Plays from where it is: watches the ball, and pats it if it has come within reach.
+  function lazyBall(p) {
+    var rest = p.pose === "lie" ? "lie" : "sit", tk = engage(p); ballUser = p; perk(p); setPose(p, rest);
+    say("{n} watches the ball roll over.", p);
+    var face = function () { setDir(p, ballAt.to.fx > p.fx ? 1 : -1); };
+    script(p, tk, [
+      function (next) { face(); p.timer = setTimeout(next, ballLeft() + 250); },
+      function (next) {
+        face();
+        if (unitsApart(p, ballAt.to) > 1.9) { cheer(p, "play", "{n} keeps an eye on it from right here."); hold(p, rest, 1800)(next); return; }
+        setPose(p, rest === "lie" ? "roll" : "beg");
+        p.timer = setTimeout(function () {
+          sendBall(ballAt.to, inRoom({ fx: ballAt.to.fx + p.dir * 0.05, ft: ballAt.to.ft + 0.03 }), 0, true);
+          cheer(p, "play"); heartFx(p, 1); p.timer = setTimeout(next, 900);
+        }, reduce ? 300 : 800);
+      },
+      hold(p, rest, 1200), function () { release(p, tk, rest); unwind(p); }
+    ]);
+  }
   function chase(p, guest) {
+    if (trait(p).lazy) { lazyBall(p); return; }
     var tk = engage(p), dog = p.def.species === "dog", gk = 0; ballUser = p; perk(p);
     say(pick(["{n} runs after the ball.", "{n} is off after it."]), p);
     var run = function (next) { walkTo(p, beside(p, ballAt.to), ballAt.to.ft, next, { speed: 2.4 }); };
@@ -826,6 +904,10 @@
       steps.push(bat, run, watch("stalk"), pounce);
       if (way !== "hug") steps.push(bat, run);
     }
+    if (wary(p) && !p.perch) {              // a step back first, then a look, then a try
+      steps.unshift(function (next) { walkTo(p, p.fx + (p.fx > ballAt.to.fx ? 0.08 : -0.08), p.ft - 0.04, next, { speed: 1.3 }); },
+        function (next) { face(); say("{n} steps back, and watches.", p); hold(p, "sit", ballLeft() + 700)(next); });
+    }
     if (guest) {                            // the second one crouches on the far side, and has a go when the ball comes by
       gk = engage(guest); perk(guest); note(guest.def.name + " wants to join in.");
       var far = inRoom({ fx: ballAt.to.fx + (p.fx > ballAt.to.fx ? -0.2 : 0.2), ft: ballAt.to.ft });
@@ -841,18 +923,24 @@
   /* ---- the feather wand ---- */
   var hunters = [], huntTimer = 0;
   function startHunt(chosen) {
-    var near = pets.filter(function (p) { return p !== chosen && !p.busy && !p.asleep && (p === sel || !p.perch); }).sort(function (a, b) { return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || (a.def.species === "cat" ? 0 : 1) - (b.def.species === "cat" ? 0 : 1); });
+    var near = pets.filter(function (p) { return p !== chosen && !p.busy && !p.asleep && (p === sel || !p.perch && trait(p).join > 0); }).sort(function (a, b) { return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || (a.def.species === "cat" ? 0 : 1) - (b.def.species === "cat" ? 0 : 1); });
     hunters = (chosen ? [chosen] : []).concat(near).slice(0, Math.random() < 0.25 ? 2 : 1);      // a second one joins now and then
-    hunters.forEach(function (p) { engage(p); p.hunt = { at: Date.now() + rand(1500, 2400), goal: null, won: false }; setPose(p, "sit"); perk(p); });
+    hunters.forEach(function (p) {
+      var rest = trait(p).lazy && p.pose === "lie" ? "lie" : "sit";
+      engage(p); p.hunt = { at: Date.now() + rand(1500, 2400), goal: null, won: false, rest: 0, down: rest, swat: 0, startle: 0 }; setPose(p, rest); perk(p);
+      if (wary(p) && !p.perch) { p.hunt.startle = Date.now() + 2600; p.hunt.at += 1800; walkTo(p, p.fx + (p.fx > 0.5 ? 0.07 : -0.07), p.ft - 0.04, function () { if (p.hunt) setPose(p, "sit"); }); }
+    });
     clearInterval(huntTimer); huntTimer = setInterval(hunt, 160);
     if (hunters.length) say(hunters.map(function (p) { return p.def.name; }).join(" and ") + (hunters.length > 1 ? " have" : " has") + " spotted the feather.");
+    if (hunters.length === 1 && hunters[0].hunt.startle) say("{n} steps back, and watches the feather.", hunters[0]);
   }
   function hunt() {
     if (paused || !tool || tool.kind !== "wand" || tool.pin || tool.leaving) return;
     var f = toolNow(), now = Date.now(), high = f.h > 1.05;
     hunters.forEach(function (p, i) {
-      var h = p.hunt; if (!h || p.pose === "pounce" || h.rest > now) return;
+      var h = p.hunt; if (!h || p.pose === "pounce" || h.rest > now || h.startle > now) return;
       if (p.moving && !p.walk) return;                           // still jumping down
+      if (trait(p).lazy) { dab(p, h, f, high, now); return; }
       var here = posNow(p), d = unitsApart(here, f), side = here.fx > f.fx ? 1 : -1;
       if (hunters.length > 1) side = i ? 1 : -1;                 // one on each side
       var goal = { fx: Math.max(0.09, Math.min(0.91, f.fx + side * 0.125)), ft: Math.max(0.12, Math.min(0.92, f.ft)) };
@@ -872,11 +960,24 @@
       setDir(p, f.fx > p.fx ? 1 : -1);
       var pose = high ? "reach" : now < h.at - 1200 ? "sit" : "stalk"; if (p.pose !== pose) setPose(p, pose);      // watches, then creeps low
       if (now < h.at || hunters.some(function (o) { return o !== p && o.pose === "pounce"; })) return;
-      h.at = now + rand(2600, 4200);
+      h.at = now + rand(2600, 4200) * (trait(p).leaps ? 0.65 : 1);
       if (reduce) { if (!h.won) { h.won = true; cheer(p, "play", high ? "{n} reaches up for the feather." : "{n} bats at the feather."); } return; }
-      if (high) hop(p, 500);                                     // up on the way over
-      walkTo(p, f.fx + side * 0.05, f.ft, function () { landed(p, h, side, high); }, { ms: high ? 520 : 380, pose: "pounce" });
+      var up = high || trait(p).leaps && Math.random() < 0.5;
+      if (up) hop(p, 500);                                       // up on the way over
+      walkTo(p, f.fx + side * 0.05, f.ft, function () { landed(p, h, side, high); }, { ms: up ? 520 : 380, pose: "pounce" });
     });
+  }
+  // Bats at the feather without getting up.
+  function dab(p, h, f, high, now) {
+    if (p.moving) return;
+    setDir(p, f.fx > p.fx ? 1 : -1);
+    if (h.swat && now > h.swat) { h.swat = 0; setPose(p, h.down); }
+    if (now < h.at) return;
+    h.at = now + rand(3200, 4800);
+    if (unitsApart(p, f) > 2.1) { say("{n} watches the feather go by.", p); return; }
+    setPose(p, h.down === "lie" && !high ? "roll" : "beg"); h.swat = now + 1100;
+    var line = high ? "{n} stretches a paw up, still comfy." : "{n} bats at the feather, very much at ease.";
+    if (h.won) say(line, p); else { h.won = true; cheer(p, "play", line); heartFx(p, 1); }
   }
   // How a leap at the feather turned out: caught and held for a moment, touched, or missed.
   function landed(p, h, side, high) {
@@ -932,7 +1033,8 @@
     if (p.asleep) { if (!s.part) { s.part = "asleep"; strokeSay(p, "asleep"); } }
     else {
       if (hit.part !== s.part && (!s.part || s.sum > 1.2)) { s.part = hit.part; if (p.pose !== "roll" && p.pose !== "knead") strokeSay(p, hit.part === "back" && (p.pose === "lie" || p.pose === "sit") ? "rest" : hit.part); }
-      if (p.pose === "stand" && hit.part === "back" && cat) setPose(p, "arch");
+      if (trait(p).rolls && s.sum > 2.5 && !p.perch && (p.pose === "stand" || p.pose === "sit" || p.pose === "lie")) { setPose(p, "roll"); strokeSay(p, "roll"); s.sum = s.hearts = 0; }
+      else if (p.pose === "stand" && hit.part === "back" && cat) setPose(p, "arch");
       else if (p.pose === "arch" && hit.part !== "back") setPose(p, "stand");
       else if (cat && !p.perch && s.sum > 4 && (p.pose === "sit" || p.pose === "arch" || p.pose === "stand")) { setPose(p, "knead"); strokeSay(p, "knead"); s.sum = 0; s.hearts = 0; }
       else if (s.sum > 5 && !p.perch && (p.pose === "knead" || p.pose === "sit" && hit.part === "back")) { setPose(p, "lie"); s.sum = s.hearts = 0; }
@@ -957,13 +1059,13 @@
   }
 
   /* ---- the buttons: the same things, without dragging ---- */
-  function actPet(p) { strokeHere(p, pick([["head", "chin", "back"], ["back", "head"], ["chin", "rest", "roll"], p.def.species === "cat" ? ["head", "knead"] : ["rest", "roll"]])); }
+  function actPet(p) { strokeHere(p, pick(trait(p).rolls ? [["head", "chin", "roll"], ["back", "roll"], ["rest", "roll"]] : [["head", "chin", "back"], ["back", "head"], ["chin", "rest", "roll"], p.def.species === "cat" ? ["head", "knead"] : ["rest", "roll"]])); }
   function strokeHere(p, parts) {
     if (!tool) { topic = "pet"; setButtons(); }
     var s = SPOTS.front, near = !p.perch && !p.moving && unitsApart(p, s) < 1.2, tk = engage(p), spot = near ? p : s;
     respond(p, "pet"); if (!tool) lookAt("pet", p);
     makeRoom(p, spot.fx, spot.ft);
-    walkTo(p, spot.fx, spot.ft, function () {
+    approach(p, spot.fx, spot.ft, function () {
       if (p.token !== tk) return;
       strokeFor(p, tk, parts);
     }, { place: "front", speed: 1.4 });
@@ -984,6 +1086,7 @@
   }
   function actPour(kind) {
     return function (p) {
+      if (trait(p).lazy && p.asleep) setPose(p, "sit");      // supper is worth waking for
       if (!take(kind, "auto")) return;
       var to = PLACES[GOES[kind]];
       $("say").textContent = kind === "scoop" ? "A scoop of food for the bowl." : "Fresh water for the bowl.";
@@ -995,8 +1098,13 @@
   function actBall(how) {
     return function (p) {
       take("ball", "auto", p);
-      var left = Math.random() < 0.5, to = how === "far" ? { fx: left ? 0.2 : 0.78, ft: 0.2 } : how === "soft" ? { fx: rand(0.4, 0.6), ft: rand(0.55, 0.7) } : { fx: rand(0.28, 0.74), ft: rand(0.3, 0.66) };
-      if (how === "soft") auto(function () { moveTool(left ? 0.34 : 0.68, 0.6, 0.12, 400); }, 250);
+      var lazy = trait(p).lazy, left = Math.random() < 0.5, to = how === "far" ? { fx: left ? 0.2 : 0.78, ft: 0.2 } : how === "soft" ? { fx: rand(0.4, 0.6), ft: rand(0.55, 0.7) } : { fx: rand(0.28, 0.74), ft: rand(0.3, 0.66) };
+      if (lazy) {                             // to the easygoing one it rolls, to within reach
+        var at = posNow(p), dx = (0.5 - at.fx) * SIZE.wide, dz = (0.7 - at.ft) * SIZE.deep, len = Math.sqrt(dx * dx + dz * dz) || 1;
+        to = { fx: at.fx + dx / len * 1.4 / SIZE.wide, ft: at.ft + dz / len * 1.4 / SIZE.deep }; how = "soft";
+        var start = { fx: at.fx + dx / len * 2.6 / SIZE.wide, ft: at.ft + dz / len * 2.6 / SIZE.deep };
+      }
+      if (how === "soft") auto(function () { var from = lazy ? inRoom(start) : { fx: left ? 0.34 : 0.68, ft: 0.6 }; moveTool(from.fx, from.ft, 0.12, 400); }, 250);
       auto(function () { throwBall(to, p, how === "far" ? 0.7 : undefined); }, reduce ? 0 : how === "soft" ? 720 : 450);
     };
   }
@@ -1007,7 +1115,12 @@
       if (tool && tool.kind === "wand" && !tool.leaving) { autoTimers.forEach(clearTimeout); autoTimers = []; clearTimeout(toolTimer); tool.mode = "auto"; hand = null; }
       else take("wand", "auto", p);
       var low = 0.4, high = 1.35, hs = how === "low" ? [low, low, low, low, low] : how === "high" ? [high, high, 1.5, high, high] : [low, low, low, high, low];
-      [[0.45, 0.6], [0.6, 0.54], [0.4, 0.66], [0.42, 0.62], [0.55, 0.6]].forEach(function (s, i) {
+      var spots = [[0.45, 0.6], [0.6, 0.54], [0.4, 0.66], [0.42, 0.62], [0.55, 0.6]];
+      if (trait(p).lazy) {                    // waved close by, where a paw can reach
+        var at = posNow(p), x = at.fx + (at.fx > 0.5 ? -0.12 : 0.12), y = Math.min(0.9, at.ft + 0.04);
+        spots = [[x, y], [x + 0.03, y - 0.04], [x - 0.02, y + 0.03], [x, y], [x + 0.02, y]];
+      }
+      spots.forEach(function (s, i) {
         auto(function () { moveTool(s[0], s[1], hs[i], 900); }, reduce && !i ? 0 : 300 + i * 2900);
       });
       auto(goHome, 15500);
@@ -1017,7 +1130,7 @@
     take("treat", "auto", p);
     var s = !p.perch && unitsApart(p, SPOTS.front) < 1.2 ? p : SPOTS.front, side = s === p ? p.dir : p.fx > s.fx ? -1 : 1;
     tool.wait = true;
-    if (s !== p) { makeRoom(p, s.fx, s.ft); walkTo(p, s.fx, s.ft, function () { if (p.coax) { setPose(p, "sit"); setDir(p, side); } }, { speed: 1.6 }); }
+    if (s !== p) { makeRoom(p, s.fx, s.ft); approach(p, s.fx, s.ft, function () { if (p.coax) { setPose(p, "sit"); setDir(p, side); } }, { speed: 1.6 }); }
     auto(function () { moveTool(s.fx + side * 0.078, s.ft + 0.09, 1.02, 700, 0.25); }, reduce ? 0 : 250);
     auto(function () { tool.wait = false; }, reduce ? 0 : 1000);
   }
@@ -1310,13 +1423,21 @@
   /* ---------- the 3D room ---------- */
   // room3d.js draws the same room in 3D over the flat one, which keeps running underneath and stays as the
   // fallback. If 3D can't start (no WebGL, blocked, data saver) the flat room is simply shown.
+  // Whoever greets is pleased to see the visitor, once the room is showing.
+  function greet() {
+    pets.forEach(function (p) {
+      if (!trait(p).greets || p.busy || p.moving || p.asleep || tool || focus.mode !== "room") return;
+      perk(p); say("{n} is so happy you came.", p); p.nextAt = Date.now() + 20000;
+      if (!reduce) { hop(p, 1000); p.timer = setTimeout(function () { settle(p, "sit"); }, 1400); }
+    });
+  }
   function open3d() {
     var data = navigator.connection && navigator.connection.saveData;
-    if (data || !window.WebGL2RenderingContext) return;
+    if (data || !window.WebGL2RenderingContext) return Promise.resolve();
     room.classList.add("opening");
     var show = function () { room.classList.remove("opening"); };
     var late = setTimeout(show, 6000);
-    import("/pets/room3d.js" + VERSION).then(function (m) {
+    return import("/pets/room3d.js" + VERSION).then(function (m) {
       return m.start({
         stage: stage, room: room, pets: pets, taps: TAPS, sunTimes: sunTimes,
         selected: function () { return sel; }, ball: function () { return ballAt; }, tool: toolNow, bowl: bowl, places: PLACES, size: SIZE, perches: PERCHES, focus: function () { return focus; },
@@ -1352,7 +1473,14 @@
       if (e.key !== "Escape") return;
       if (grab) handOff(); else if (tool && !tool.leaving) goHome(); else lookAt("room");
     });
-    stage.addEventListener("pointermove", function () { touchedAt = Date.now(); });
+    stage.addEventListener("pointermove", function (e) {
+      touchedAt = Date.now();
+      if (view || reduce) return;             // the 3D pets watch the hand by themselves; in the flat room the keen one turns to it
+      pets.forEach(function (p) {
+        if (!trait(p).seeks || p.busy || p.moving || p.asleep) return;
+        var b = p.el.getBoundingClientRect(); setDir(p, e.clientX > (b.left + b.right) / 2 ? 1 : -1);
+      });
+    });
     $("whole").addEventListener("click", function () { if (tool) goHome(); lookAt("room"); });
     $("actions").parentNode.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (b && ACTS[b.dataset.act]) ACTS[b.dataset.act](sel);
@@ -1376,7 +1504,7 @@
     setInterval(tick, 1500); setInterval(calmDown, 500); setInterval(keepHold, 40);
     setInterval(applyRoom, 60000);
     loadWeather();
-    open3d();
+    open3d().then(greet);
     setInterval(function () { if (!paused) loadWeather(); }, TTL);
     window.addEventListener("online", loadWeather);
   }
