@@ -287,7 +287,11 @@
 }
 .chips .px { --u: 2; }
 .chips .face { width: 64px; height: 48px; }
-.chips button[aria-pressed="true"] { border-color: var(--accent); background: #cfe5df; box-shadow: inset 0 0 0 1px var(--accent); }
+.chips .mug { display: block; width: 100%; max-width: 3.5rem; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 2px; }
+@media (min-width: 36.01rem) { .chips .mug { max-width: 5.25rem; } }      /* no more than 105px: the smallest photo is 210px */
+/* chosen: a heavier frame and an underlined, bolder name, as well as the color */
+.chips button[aria-pressed="true"] { border-color: var(--accent); background: #cfe5df; box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
+.chips button[aria-pressed="true"] span:last-child { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
 @media (hover: hover) { .chips button:hover { border-color: var(--accent); } }
 
 .selected { margin-top: 0.9rem; display: grid; gap: 0.75rem; }
@@ -306,39 +310,27 @@
 .actions button:active { background: #cfe5df; border-color: var(--accent); }
 @media (hover: hover) { .actions button:hover { border-color: var(--accent); } }
 /* other ways to do the same thing: quieter than the five, but as easy to press */
-.more { display: flex; flex-wrap: wrap; gap: 0 1.1rem; min-height: 2.75rem; margin: -0.4rem 0; }
+.more { display: flex; flex-wrap: wrap; gap: 0 0.85rem; min-height: 2.75rem; margin: -0.4rem 0; }
 .more button { min-width: 2.75rem; min-height: 2.75rem; text-align: left; padding: 0; font: 400 0.95rem var(--sans); color: var(--ink); background: none; border: 0; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.3em; cursor: pointer; touch-action: manipulation; }
 @media (hover: hover) { .more button:hover { text-decoration-thickness: 2px; } }
 .say { margin: 0; min-height: 2.8em; font-size: 1rem; }
 .ambient { margin: 0; min-height: 2.6em; color: var(--muted); font: italic 1.05rem/1.4 var(--serif); }
-.photo { display: block; width: 100%; max-width: 13rem; height: auto; aspect-ratio: 1; object-fit: cover; border: 1px solid var(--edge); }
 
 @media (min-width: 60rem), (min-width: 48rem) and (orientation: landscape) {
   .chips { grid-template-columns: 1fr 1fr; }
-  .chips button { flex-direction: row; justify-content: flex-start; min-height: 3.25rem; padding: 0.25rem 0.5rem; }
   .actions { grid-template-columns: repeat(6, 1fr); }
   .actions button { grid-column: span 2; }
   .actions button:nth-child(n + 4) { grid-column: span 3; }
 }
 @media (min-width: 46rem) and (max-width: 59.99rem) and (orientation: portrait) {
-  .selected { grid-template-columns: 10rem 1fr 20rem; grid-template-rows: auto auto 1fr; align-items: start; column-gap: 1.25rem; }
-  .photo { grid-column: 1; grid-row: 1 / span 3; }
-  .who, .say, .ambient { grid-column: 2; }
-  .actions { grid-column: 3; grid-row: 1; }
-  .more { grid-column: 3; grid-row: 2; }
+  .selected { grid-template-columns: 1fr 20rem; grid-template-rows: auto auto 1fr; align-items: start; column-gap: 1.25rem; }
+  .who, .say, .ambient { grid-column: 1; }
+  .actions { grid-column: 2; grid-row: 1; }
+  .more { grid-column: 2; grid-row: 2; }
 }
 
 /* upright tablets have the height to keep the caption right under the room */
 @media (min-width: 36.01rem) { .stage-foot { order: 1; } .panel { order: 2; } }
-
-/* narrow screens: the photo sits beside what the pet is up to */
-@media (max-width: 45.99rem) {
-  .selected { column-gap: 1rem; grid-template-columns: 9rem 1fr; grid-template-rows: auto auto auto auto 1fr; }
-  .who, .actions, .more { grid-column: 1 / -1; }
-  .photo { grid-column: 1; grid-row: 4 / span 2; margin-top: 0.4rem; }
-  .say, .ambient { grid-column: 2; }
-  .say { margin-top: 0.4rem; }
-}
 
 /* phones: keep the room and the buttons together on the first screen */
 @media (max-width: 36rem) {
