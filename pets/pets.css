@@ -183,7 +183,8 @@
 .basket .weave { inset: 15% 0 0; background: repeating-linear-gradient(#d8b783 0 5px, #b98f56 5px 7px); border: 2px solid var(--ink); border-radius: 12% 12% 40% 40%; }
 .basket .toyball { left: 10%; top: -22%; width: calc(var(--u) * 5px); aspect-ratio: 1; border-radius: 50%; background: var(--coral); border: 2px solid var(--ink); }
 .basket .wandhome { left: 62%; top: -130%; width: 32%; height: 170%; background: radial-gradient(circle at 50% 14%, #e3a82b 0 26%, transparent 27%), linear-gradient(#a56b40, #a56b40) 50% 100% / 4px 90% no-repeat; }
-.holds-jug .jug, .holds-wand .wandhome { opacity: 0; }
+.holds-jug .jug, .holds-wand .wandhome, .holds-brush .brushhome { opacity: 0; }
+.basket .brushhome { left: -44%; top: -75%; width: 32%; height: 172%; background: repeating-linear-gradient(#f1dfb8 0 2px, #c9a76f 2px 3px) 50% 14% / 62% 34% no-repeat, radial-gradient(ellipse 48% 24% at 50% 24%, #a56b40 96%, transparent 100%), linear-gradient(#a56b40, #a56b40) 50% 100% / 5px 68% no-repeat; }
 .held { left: 0; top: 0; z-index: 990; width: 0; height: 0; pointer-events: none; transition: transform 0s ease-in-out; }
 .held i { position: absolute; left: calc(var(--u) * -4px); top: calc(var(--u) * -8px); width: calc(var(--u) * 8px); height: calc(var(--u) * 7px); border: 2px solid var(--ink); transition: rotate 0.2s; }
 .held[data-kind="scoop"] i { background: linear-gradient(#8a5a38 35%, var(--coral) 35%); border-radius: 10% 10% 45% 45%; }
@@ -191,6 +192,7 @@
 .held[data-kind="ball"] i { left: calc(var(--u) * -2.5px); width: calc(var(--u) * 5px); height: calc(var(--u) * 5px); background: var(--coral); border-radius: 50%; }
 .held[data-kind="wand"] i { background: conic-gradient(#2f7f7b 33%, #e3a82b 33% 66%, #d96b50 66%); border-radius: 50% 0; width: calc(var(--u) * 5px); height: calc(var(--u) * 5px); }
 .held[data-kind="treat"] i { left: calc(var(--u) * -1.5px); top: calc(var(--u) * -1.5px); width: calc(var(--u) * 4px); height: calc(var(--u) * 3px); background: #b07a48; border-radius: 50%; }
+.held[data-kind="brush"] i { left: calc(var(--u) * -4px); top: calc(var(--u) * -4px); width: calc(var(--u) * 9px); height: calc(var(--u) * 4px); background: linear-gradient(#a56b40 55%, #f1dfb8 55%); border-radius: 40% 40% 20% 20%; }
 .held.pouring i { rotate: -80deg; }
 /* where the thing in hand goes: a dashed outline and an arrow */
 .holds-scoop .bowl.food, .holds-jug .bowl.water { outline: 2px dashed var(--ink); outline-offset: 4px; }
@@ -247,6 +249,13 @@
 
 .ball { z-index: 9; width: calc(var(--u) * 5px); height: calc(var(--u) * 5px); left: 0; top: 0; border-radius: 50%; background: var(--coral); border: 2px solid var(--ink); box-shadow: inset 3px 0 0 #d96b50; }
 .fx { inset: 0; pointer-events: none; z-index: 1000; }
+.fx .tuft, .fx .spark { position: absolute; width: calc(var(--u) * 2.5px); height: calc(var(--u) * 2px); border-radius: 50%; animation: drift 1.8s ease-in forwards; }
+.fx .spark { height: calc(var(--u) * 2.5px); background: #fff3bd; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: glint 1.2s ease-in-out forwards; }
+@keyframes drift { to { transform: translate(calc(var(--u) * 3px), calc(var(--u) * 9px)) rotate(120deg); opacity: 0; } }
+@keyframes glint { 0%, 100% { opacity: 0; transform: scale(0.3); } 50% { opacity: 1; transform: scale(1.3); } }
+/* golden pets, in the flat room */
+.pet .px { transition: filter 2.2s; }
+.pet.is-gold .px { filter: contrast(0.72) brightness(1.3) sepia(1) saturate(2.5) hue-rotate(-6deg) contrast(1.1) drop-shadow(0 0 3px rgba(255, 214, 90, 0.75)); }
 .float-heart { position: absolute; width: 21px; height: 18px; fill: var(--coral); stroke: var(--ink); stroke-width: 0.3; animation: rise 1.3s ease-out forwards; }
 @keyframes rise { to { transform: translateY(-60px); opacity: 0; } }
 .float-leaf { position: absolute; width: 14px; height: 14px; background: var(--moss); border-radius: 0 60% 0 60%; animation: leaf 1.8s ease-in forwards; }
@@ -300,8 +309,11 @@
 .hearts { display: flex; gap: 4px; margin-left: auto; }
 .heart { width: 17px; height: 15px; fill: var(--surface); stroke: var(--muted); stroke-width: 0.4; }
 .heart.on { fill: var(--coral); stroke: var(--ink); }
+.hearts.golden .heart.on { fill: #dcab2c; stroke: #6f4f0d; }
+.coat { min-height: 2.75rem; margin: -0.75rem 0; padding: 0; font: 400 0.95rem var(--sans); color: var(--ink); background: none; border: 0; text-decoration: underline; text-decoration-color: #c79a2b; text-underline-offset: 0.3em; cursor: pointer; touch-action: manipulation; }
+.chips button.golden .mug, .chips button.golden .px, .chips button.golden .face { outline: 2px solid #c79a2b; outline-offset: 1px; }
 
-.actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
+.actions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
 .actions button {
   font: 500 0.95rem var(--sans); color: #2a2622; background: #f3ead6; padding: 0 0.2rem;
   border: 1.5px solid var(--rule); border-radius: 3px;
@@ -318,14 +330,12 @@
 
 @media (min-width: 60rem), (min-width: 48rem) and (orientation: landscape) {
   .chips { grid-template-columns: 1fr 1fr; }
-  .actions { grid-template-columns: repeat(6, 1fr); }
-  .actions button { grid-column: span 2; }
-  .actions button:nth-child(n + 4) { grid-column: span 3; }
+  .actions { grid-template-columns: repeat(3, 1fr); }
 }
 @media (min-width: 46rem) and (max-width: 59.99rem) and (orientation: portrait) {
   .selected { grid-template-columns: 1fr 20rem; grid-template-rows: auto auto 1fr; align-items: start; column-gap: 1.25rem; }
   .who, .say, .ambient { grid-column: 1; }
-  .actions { grid-column: 2; grid-row: 1; }
+  .actions { grid-column: 2; grid-row: 1; grid-template-columns: repeat(3, 1fr); }
   .more { grid-column: 2; grid-row: 2; }
 }
 
@@ -343,6 +353,9 @@
   .who h2 { font-size: 1.5rem; }
 }
 
+/* six in a row on phones, so they stay on the first screen; two rows on the narrowest */
+@media (max-width: 36rem) { .actions { gap: 0.25rem; } .actions button { font-size: 0.82rem; padding: 0; line-height: 1.1; } }
+@media (max-width: 22.99rem) { .actions { grid-template-columns: repeat(3, 1fr); } }
 /* ---- scrapbook: only what's been found, kept like labelled specimens ---- */
 .scrapbook { margin-top: 3rem; }
 .scrapbook h2 { margin: 0 0 1rem; padding-top: 1rem; border-top: 1px solid var(--edge); font-family: var(--serif); font-weight: 400; font-size: 1.75rem; line-height: 1.1; }

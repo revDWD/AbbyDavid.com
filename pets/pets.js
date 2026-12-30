@@ -9,10 +9,10 @@
   var VERSION = document.currentScript ? new URL(document.currentScript.src).search : "";
 
   var PETS = [
-    { id: "jack",     name: "Jack",     kind: "Chihuahua", species: "dog", photo: "/assets/pets/photos/jack.jpg" },
-    { id: "albert",   name: "Albert",   kind: "Cat",       species: "cat", photo: "/assets/pets/photos/albert.jpg" },
-    { id: "elda",     name: "Elda",     kind: "Cat",       species: "cat", photo: "/assets/pets/photos/elda.jpg" },
-    { id: "svetlana", name: "Svetlana", kind: "Cat",       species: "cat", photo: "/assets/pets/photos/svetlana.jpg" }
+    { id: "jack",     name: "Jack",     kind: "Chihuahua", species: "dog", photo: "/assets/pets/photos/jack.jpg", fur: ["#29272b", "#e9e4dc", "#3a3330"] },
+    { id: "albert",   name: "Albert",   kind: "Cat",       species: "cat", photo: "/assets/pets/photos/albert.jpg", fur: ["#ce8a50", "#b06a34", "#f6f0e6"] },
+    { id: "elda",     name: "Elda",     kind: "Cat",       species: "cat", photo: "/assets/pets/photos/elda.jpg", fur: ["#7f7260", "#4a3f35", "#cabca6"] },
+    { id: "svetlana", name: "Svetlana", kind: "Cat",       species: "cat", photo: "/assets/pets/photos/svetlana.jpg", fur: ["#7d6241", "#966c3c", "#d6c3a0"] }
   ];
   var SISTERS = ["elda", "svetlana"];
   // How each one is, as David described them (Dec 2026). The behaviour below reads only this table.
@@ -20,16 +20,16 @@
   var TRAITS = {
     jack: { pace: 1, roam: 1, gap: 1, sleep: 1, lounge: 1, join: 1, greets: true, seeks: true, rolls: true,      // a lovable chihuahua
       called: "{n} trots right over.",
-      lines: { pet: ["{n} wags and wags.", "{n} leans into your hand.", "{n} is very glad of you."], play: ["{n} brings it right to you.", "{n} pounces on it, tail going."] } },
+      lines: { brush: ["{n} enjoys every stroke of the brush."], pet: ["{n} wags and wags.", "{n} leans into your hand.", "{n} is very glad of you."], play: ["{n} brings it right to you.", "{n} pounces on it, tail going."] } },
     albert: { pace: 1, roam: 0.8, gap: 1, sleep: 1, lounge: 1, join: 0.6, shy: true,                              // very shy
       called: "{n} peeks over at you.",
-      lines: { pet: ["{n} relaxes, little by little.", "{n} leans in, softly."], play: ["{n} gives it a careful tap.", "{n} has a go."] } },
+      lines: { brush: ["{n} warms to the brush."], pet: ["{n} relaxes, little by little.", "{n} leans in, softly."], play: ["{n} gives it a careful tap.", "{n} has a go."] } },
     elda: { pace: 1.25, roam: 2.5, gap: 0.55, sleep: 0.5, lounge: 0.5, join: 2.4, climbs: true, dashes: true, leaps: true,   // very active
       called: "{n} is on the way, quick as anything.",
-      lines: { pet: ["{n} leans in, only for a moment still.", "{n} starts purring."], play: ["{n} springs on it.", "{n} is all paws."] } },
+      lines: { brush: ["{n} holds still for the brush, for a moment."], pet: ["{n} leans in, only for a moment still.", "{n} starts purring."], play: ["{n} springs on it.", "{n} is all paws."] } },
     svetlana: { pace: 0.6, roam: 0.15, gap: 1.6, sleep: 2.5, lounge: 2.5, join: 0, lazy: true,                    // takes it easy
       called: "{n} ambles over, in no hurry.",
-      lines: { pet: ["{n} purrs, deeply comfortable.", "{n} settles in closer."], feed: ["Crunch. Unhurried.", "{n} enjoys every bite."], treat: ["{n} takes it, very politely."],
+      lines: { brush: ["{n} loves lying right through it."], pet: ["{n} purrs, deeply comfortable.", "{n} settles in closer."], feed: ["Crunch. Unhurried.", "{n} enjoys every bite."], treat: ["{n} takes it, very politely."],
         drink: ["Lap, lap, lap.", "{n} has a long, slow drink."], play: ["{n} gives it one easy pat.", "{n} taps it, nice and cosy."] } }
   };
 
@@ -45,8 +45,8 @@
   var SCRAPBOOK = FINDS.concat([WINDOW_FIND], EVENT_FINDS);
 
   var LINES = {
-    dog: { pet: ["{n} wags and wags.", "{n} leans into your hand."], treat: ["{n} takes it gently.", "Gently, and then crunch."], feed: ["Crunch.", "{n} finished that in no time."], drink: ["Lap, lap, lap.", "{n} had a good long drink."], play: ["{n} catches up with the ball.", "{n} pounces on it."] },
-    cat: { pet: ["{n} leans in.", "{n} starts purring."], treat: ["{n} takes it gently.", "{n} takes it, crunch, crunch."], feed: ["Crunch.", "{n} finished that in no time."], drink: ["Lap, lap, lap.", "{n} had a good long drink."], play: ["{n} creeps up on the ball.", "{n} lines up a pounce."] }
+    dog: { brush: ["{n} likes the brush."], pet: ["{n} wags and wags.", "{n} leans into your hand."], treat: ["{n} takes it gently.", "Gently, and then crunch."], feed: ["Crunch.", "{n} finished that in no time."], drink: ["Lap, lap, lap.", "{n} had a good long drink."], play: ["{n} catches up with the ball.", "{n} pounces on it."] },
+    cat: { brush: ["{n} likes the brush."], pet: ["{n} leans in.", "{n} starts purring."], treat: ["{n} takes it gently.", "{n} takes it, crunch, crunch."], feed: ["Crunch.", "{n} finished that in no time."], drink: ["Lap, lap, lap.", "{n} had a good long drink."], play: ["{n} creeps up on the ball.", "{n} lines up a pounce."] }
   };
   // Said the moment a button is pressed, while the pet is still on its way over.
   var ON_THE_WAY = { pet: "{n} is on the way." };
@@ -96,7 +96,7 @@
 
   // Reads saved data defensively: anything missing, malformed or out of range falls back to defaults.
   function load() {
-    var out = { pets: {}, found: [], last: 0, sel: "", visits: 0 };
+    var out = { pets: {}, gold: {}, found: [], last: 0, sel: "", visits: 0 };
     try {
       var s = JSON.parse(localStorage.getItem(KEY));
       if (!s || typeof s !== "object" || Array.isArray(s)) return out;
@@ -105,6 +105,8 @@
         var id = RENAMED[k] || k;
         if (PETS.some(function (p) { return p.id === id; })) out.pets[id] = Math.max(out.pets[id] || 0, clamp(saved[k], 0, MAX_HEARTS));
       });
+      var gold = s.gold && typeof s.gold === "object" && !Array.isArray(s.gold) ? s.gold : {};
+      PETS.forEach(function (p) { if (gold[p.id] === "gold" || gold[p.id] === "natural") out.gold[p.id] = gold[p.id]; });
       if (Array.isArray(s.found)) s.found.forEach(function (f) { if (SCRAPBOOK.indexOf(f) >= 0 && out.found.indexOf(f) < 0) out.found.push(f); });
       out.last = clamp(s.last, 0, 8.64e15);
       out.visits = clamp(s.visits, 0, MAX_VISITS);
@@ -330,7 +332,10 @@
   function hold(p, pose, ms, line) {
     return function (next) { if (line) say(line, p); clearTimeout(p.timer); setPose(p, pose); p.timer = setTimeout(next, reduce ? Math.min(ms, 500) : ms); };
   }
-  function say(line, p) { $("say").textContent = p ? line.replace(/\{n\}/g, p.def.name) : line; }
+  // For a moment after a pet turns golden nothing else takes over the line, so that it is heard.
+  var goldUntil = 0;
+  function tell(text) { if (Date.now() >= goldUntil) $("say").textContent = text; }
+  function say(line, p) { tell(p ? line.replace(/\{n\}/g, p.def.name) : line); }
   // Done with something: a small contented habit, then back to resting.
   function unwind(p) {
     if (p.busy || p.moving) return;
@@ -414,6 +419,7 @@
       };
       if (def.photo) { img.onerror = drawn; img.src = def.photo; } else drawn();
       b.addEventListener("click", function () { choose(def.id); });
+      var word = document.createElement("span"); word.className = "sr-only"; word.textContent = "golden"; word.hidden = true; b.insertBefore(word, b.lastChild);
       box.appendChild(b);
     });
   }
@@ -421,12 +427,65 @@
     var a = state.pets[sel.def.id] || 0, html = "";
     for (var i = 0; i < MAX_HEARTS; i++) html += HEART.replace("HC", i < a ? "heart on" : "heart");
     $("hearts").innerHTML = html;
+    renderGold();
     $("hearts").setAttribute("aria-label", sel.def.name + " happiness: " + a + " of " + MAX_HEARTS);
+  }
+  /* ---- golden: a pet whose hearts are full ----
+     state.gold[id] is "gold" or, if the visitor prefers for now, "natural". Nothing about it shows until it happens. */
+  var GOLD_MS = 2400;
+  function renderGold() {
+    var mine = state.gold[sel.def.id];
+    $("hearts").classList.toggle("golden", !!mine);
+    var b = $("coat"); b.hidden = !mine;
+    b.textContent = mine === "gold" ? "Natural coat" : "Golden coat";
+    b.setAttribute("aria-label", b.textContent + " for " + sel.def.name);
+    Array.prototype.forEach.call($("chips").children, function (c) {
+      var on = !!state.gold[c.dataset.id];
+      c.classList.toggle("golden", on); c.querySelector(".sr-only").hidden = !on;
+      c.setAttribute("aria-label", "Select " + byId(c.dataset.id).def.name + (on ? ", golden" : ""));
+    });
+    pets.forEach(function (p) { p.el.classList.toggle("is-gold", state.gold[p.def.id] === "gold"); });
+  }
+  // How golden the 3D pet is just now, 0 to 1: it sweeps over the coat the first time.
+  function goldOf(p) {
+    if (state.gold[p.def.id] !== "gold") return 0;
+    return p.goldAt ? Math.min(1, (performance.now() - p.goldAt) / GOLD_MS) : 1;
+  }
+  function turnGold(p) {
+    var id = p.def.id;
+    state.gold[id] = "gold"; save();
+    p.goldAt = reduce ? 0 : performance.now();
+    if (p !== sel && !tool) select(id);
+    renderGold();
+    goldUntil = 0; say("{n} is golden.", p); goldUntil = Date.now() + 3000;
+    lookAt("pet", p);
+    if (reduce) return;
+    if (!p.moving && !p.asleep && !p.stroked && !p.busy) { act(p, trait(p).lazy ? "sit" : "happy", GOLD_MS, function () { settle(p, "sit"); }); }
+    p.nextAt = Math.max(p.nextAt, Date.now() + 9000);
+    [300, 800, 1300, 1800, 2300].forEach(function (ms) { setTimeout(function () { if (state.gold[id] === "gold") sparkle(p); }, ms); });
+  }
+  // Little things that drift from a pet in the flat room; the 3D room has its own.
+  function mote(p, cls, color) {
+    var el = document.createElement("span"); el.className = cls;
+    el.style.left = Math.round(across(p.fx) + rand(-9, 9) * U) + "px"; el.style.top = Math.round(footY(p) - rand(6, 17) * U) + "px";
+    if (color) el.style.background = color;
+    $("fx").appendChild(el); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1800);
+  }
+  function sparkle(p) { if (view) view.sparkle(p); else mote(p, "spark"); }
+  function tuft(p) {
+    if (reduce) return;
+    var color = state.gold[p.def.id] === "gold" ? pick(["#d9aa36", "#f4d67a", "#a8761c"]) : pick(p.def.fur);
+    if (view) view.tuft(p, color); else mote(p, "tuft", color);
   }
   // Chosen by the visitor: the camera goes to the pet, unless something is in hand.
   function choose(id) {
     var old = sel;
     select(id);
+    if (tool && tool.kind === "brush" && !tool.leaving) {
+      brushLift();
+      if (tool.mode !== "auto") { tool.who = sel; if (old !== sel) retire(old); lookAt("pet", sel); showHint(); comeForward(sel); return; }
+      goHome();
+    }
     if (tool && !tool.leaving && !tool.eaten) {       // the wand and the treat turn to the new one
       if (tool.kind === "wand") { endHunt(); startHunt(sel); }
       if (tool.kind === "treat") { endCoax(); startCoax(sel); lookAt("pet", sel); }
@@ -434,7 +493,7 @@
     }
     topic = "pet"; setButtons(); lookAt("pet", sel);
     if (old !== sel) retire(old);
-    if (sel.asleep) $("say").textContent = sel.def.name + " is asleep.";
+    if (sel.asleep) tell(sel.def.name + " is asleep.");
     else { if (!sel.busy && (sel.perch || unitsApart(sel, SPOTS.front) >= 0.9)) say(trait(sel).called, sel); comeForward(sel); }
   }
   function select(id) {
@@ -445,10 +504,10 @@
     $("who").textContent = n; $("kind").textContent = sel.def.kind;
     var labels = { head: "Head: stroke " + n + " there", chin: "Chin: scratch " + n + " there", back: "Back: stroke " + n + " there", treat: "Treat by hand: hold out a piece of food to " + n,
       soft: "Gentle roll: roll the ball to " + n, far: "Long throw: throw the ball far for " + n, low: "Keep it low: trail the feather along the floor for " + n, high: "Hold it high: let " + n + " leap for the feather",
-      pet: "Pet " + n, food: "Food: pour a scoop for " + n, water: "Water: top up the bowl for " + n, ball: "Ball: throw it for " + n };
+      brush: "Brush " + n + " slowly", pet: "Pet " + n, food: "Food: pour a scoop for " + n, water: "Water: top up the bowl for " + n, ball: "Ball: throw it for " + n };
     Array.prototype.forEach.call(document.querySelectorAll("#actions button, #more button"), function (b) { if (labels[b.dataset.act]) b.setAttribute("aria-label", labels[b.dataset.act]); });
     setButtons();
-    $("say").textContent = "";
+    tell("");
     renderHearts();
     state.sel = sel.def.id; save();
   }
@@ -480,7 +539,7 @@
   // A pet that is called away leaves the ball, the bowl or the feather behind.
   function putAway(p) {
     if (ballUser === p) { ballUser = null; if (ballAt.carry) putBall(posNow(p)); restBall(); }
-    p.meal = ""; p.hunt = null; p.coax = null; p.stroked = false; p.hand = null;
+    p.meal = ""; p.hunt = null; p.coax = null; p.stroked = false; p.hand = null; p.drowsy = 0;
   }
   function engage(p) {
     putAway(p);
@@ -501,13 +560,14 @@
     if (a < MAX_HEARTS) state.pets[p.def.id] = a + 1;
     state.last = Date.now(); save();
     if (p === sel) renderHearts();
-    warmer(p, { pet: 0.5, treat: 0.5, feed: 0.25, drink: 0.1, play: 0.2 }[kind]);
-    $("say").textContent = (line || pick(trait(p).lines[kind] || LINES[p.def.species][kind])).replace(/\{n\}/g, n) + maybeFind(p);
+    warmer(p, { pet: 0.5, brush: 0.5, treat: 0.5, feed: 0.25, drink: 0.1, play: 0.2 }[kind]);
+    tell((line || pick(trait(p).lines[kind] || LINES[p.def.species][kind])).replace(/\{n\}/g, n) + maybeFind(p));
     if (Math.random() < 0.08) { var ev = pick(EVENTS); note(ev.text); if (ev.find) addFind(ev.find); }
+    if (state.pets[p.def.id] >= MAX_HEARTS && !state.gold[p.def.id]) turnGold(p);
   }
   // Answers a button press right away; the hearts and the rest follow once the pet arrives.
   function respond(p, kind) {
-    $("say").textContent = ON_THE_WAY[kind].replace("{n}", p.def.name);
+    tell(ON_THE_WAY[kind].replace("{n}", p.def.name));
     perk(p);
   }
   function perk(p) {                        // the "!" over its head
@@ -523,7 +583,7 @@
   /* ---------- things to pick up: the scoop, the water jug, the ball and the feather wand ----------
      `tool` is what the visitor is holding. It is picked up by dragging or tapping (see "hands" below) or by the
      buttons, which play the same thing out on their own (mode "auto"). fx and ft are where it is in the room, h how high. */
-  var HOME = { scoop: "bin", treat: "bin", jug: "jug", ball: "basket", wand: "basket" };
+  var HOME = { scoop: "bin", treat: "bin", jug: "jug", ball: "basket", wand: "basket", brush: "basket" };
   var GOES = { scoop: "food", jug: "water" };
   var bowl = { food: 0, water: 0.55 };      // helpings of food (a scoop is two), and how full the water is (0-1)
   var queue = [];                           // pets waiting for a place at the food bowl
@@ -553,7 +613,7 @@
   // The flat room's held thing. The 3D room draws its own.
   function drawHeld() {
     var el = $("held"); el.hidden = !tool;
-    ["scoop", "jug", "ball", "wand", "treat"].forEach(function (k) { stage.classList.toggle("holds-" + k, !!tool && tool.kind === k); });
+    ["scoop", "jug", "ball", "wand", "treat", "brush"].forEach(function (k) { stage.classList.toggle("holds-" + k, !!tool && tool.kind === k); });
     $("toyball").hidden = ballAt.shown || (!!tool && tool.kind === "ball");
     $("aim").hidden = !tool || !tool.aim;
     if (!tool) return;
@@ -565,12 +625,12 @@
   }
   var POUR = 1100;
   // One short line over the room about what can be done next. Without anything in hand it fades after a while.
-  var HINTS = { scoop: "Pour it in the food bowl, or hold it out to a pet.", jug: "Pour it in the water bowl.", ball: "Flick it, or tap where it should go.", wand: "Wave it low, or hold it high for a leap.", treat: "Hold it still for {n}." };
+  var HINTS = { scoop: "Pour it in the food bowl, or hold it out to a pet.", jug: "Pour it in the water bowl.", ball: "Flick it, or tap where it should go.", wand: "Wave it low, or hold it high for a leap.", treat: "Hold it still for {n}.", brush: "Brush slowly along {n}'s back." };
   var hintTimer = 0;
   function showHint() {
     var el = $("hint"), mine = tool && !tool.leaving && tool.mode !== "auto", text = "";
     if (mine) text = HINTS[tool.kind].replace("{n}", tool.who ? tool.who.def.name : "");
-    else if (!tool) text = focus.mode === "pet" ? "Stroke " + focus.pet.def.name + (view ? "'s head, chin or back." : "'s head or back.") : focus.mode === "room" ? "Tap a pet, or pick up the scoop, jug, ball or feather." : "";
+    else if (!tool) text = focus.mode === "pet" ? "Stroke " + focus.pet.def.name + (view ? "'s head, chin or back." : "'s head or back.") : focus.mode === "room" ? "Tap a pet, or pick up the scoop, jug, ball, feather or brush." : "";
     if (el.dataset.text === text) return;
     el.dataset.text = text; clearTimeout(hintTimer);
     if (text) el.textContent = text;
@@ -587,11 +647,12 @@
     moveTool(home.fx, home.ft, kind === "ball" ? 0.55 : 0.85, 220);
     if (kind === "wand") startHunt(chosen);
     else if (kind === "treat") startCoax(chosen);
+    else if (kind === "brush") { tool.who = chosen || sel; if (mode !== "auto") comeForward(tool.who); }
     else if (kind !== "jug" && !sel.busy && !sel.asleep) perk(sel);
     if (GOES[kind]) waitBy(sel);
     restTool(); setButtons();
     // A drag from the bin to the bowl has to land where it was aimed, so then the view waits until the hand lifts (handUp).
-    var held = tool, view3 = GOES[kind] ? "food" : kind === "treat" ? "pet" : "play";
+    var held = tool, view3 = GOES[kind] ? "food" : kind === "treat" || kind === "brush" ? "pet" : "play";
     if (!grab) lookAt(view3, chosen);
     else if (!GOES[kind] || focus.mode !== "room") setTimeout(function () { if (tool === held) lookAt(view3, chosen); }, 500);
     return true;
@@ -608,6 +669,7 @@
     autoTimers.forEach(clearTimeout); autoTimers = []; clearTimeout(toolTimer);
     if (tool && tool.kind === "wand") endHunt();
     if (tool && tool.kind === "treat") endCoax();
+    if (tool && tool.kind === "brush") brushLift();
     tool = null; hand = null; drawHeld(); setButtons();
   }
   // Back where it lives. This is also how anything is called off, at any point.
@@ -617,6 +679,7 @@
     var t = tool, home = PLACES[HOME[t.kind]];
     if (t.kind === "wand") endHunt();
     if (t.kind === "treat") endCoax();
+    if (t.kind === "brush") brushLift();
     if (GOES[t.kind] && !t.spent) comeForward(sel);
     t.leaving = true; showHint(); t.aim = null; t.pourAt = 0; clearTimeout(toolTimer);
     moveTool(home.fx, home.ft, 0.4, 380);
@@ -624,7 +687,7 @@
   }
   var topic = "pet";                        // which main button the smaller ones go with
   function setButtons() {
-    if (tool) topic = { scoop: "food", jug: "food", treat: "food", ball: "ball", wand: "wand" }[tool.kind];
+    if (tool) topic = { scoop: "food", jug: "food", treat: "food", ball: "ball", wand: "wand", brush: "pet" }[tool.kind];
     showHint();
     Array.prototype.forEach.call($("more").children, function (b) { b.hidden = b.dataset.for.split(" ").indexOf(topic) < 0; });
     var b = document.querySelector('#actions [data-act="wand"]'); if (!b) return;
@@ -663,11 +726,11 @@
       return (a === sel ? -9 : 0) - (b === sel ? -9 : 0) || unitsApart(a, at) - unitsApart(b, at);
     });
     var list = (chosen && !chosen.asleep ? [chosen].concat(free) : free).slice(0, kind === "food" && helpings() > 1 && Math.random() < 0.25 ? 2 : 1);
-    if (!list.length) { $("say").textContent = "The bowl is ready for whenever someone wants it."; return; }
+    if (!list.length) { tell("The bowl is ready for whenever someone wants it."); return; }
     if (kind === "water") { sip(list[0]); return; }
     var first = list[0].def.name;
     queue = list; serve();
-    $("say").textContent = first + " heads for the bowl.";
+    tell(first + " heads for the bowl.");
   }
   function seatFree(kind, i) { return !pets.some(function (p) { return p.meal === kind && p.seat === i; }); }
   // Food in the bowl that isn't already some pet's.
@@ -679,7 +742,7 @@
       if (seatFree("food", i)) meal(queue.shift(), "food", i, true);
     }
   }
-  function sip(p) { if (seatFree("water", 0)) { $("say").textContent = p.def.name + " comes over for a drink."; meal(p, "water", 0, true); } }
+  function sip(p) { if (seatFree("water", 0)) { tell(p.def.name + " comes over for a drink."); meal(p, "water", 0, true); } }
   function meal(p, kind, seat, happy) {
     var tk = engage(p), s = SEATS[kind][seat];
     p.meal = kind; p.seat = seat; perk(p);
@@ -1007,7 +1070,7 @@
   var STROKES = {
     head: "{n} leans into your hand.", chin: "{n} tips up for a chin scratch.",
     back: { cat: "{n} arches up to meet your hand.", dog: "{n} wags and wags." },
-    rest: "{n} settles under your hand.", roll: "{n} rolls right over.", knead: "{n} starts to knead.", asleep: "{n} sleeps on, breathing slowly."
+    rest: "{n} settles under your hand.", look: "{n} looks round at you.", roll: "{n} rolls right over.", knead: "{n} starts to knead.", asleep: "{n} sleeps on, breathing slowly."
   };
   // How it ends depends on how long it went on.
   var ENDINGS = {
@@ -1016,18 +1079,20 @@
     long: { cat: [["yawn", "{n} yawns, quite undone."], ["roll", "{n} stays belly up."]], dog: [["roll", "{n} stays belly up."], ["yawn", "{n} yawns, quite undone."]] }
   };
   function strokeSay(p, what) { var t = STROKES[what]; say(t[p.def.species] || t, p); }
-  function startStroke(p) {
-    if (p !== sel) { var old = sel; select(p.def.id); if (!tool) retire(old); }
+  function startStroke(p, brush) {
+    if (p !== sel) { var old = sel; select(p.def.id); if (!tool || brush) retire(old); }
     var pose = p.pose, asleep = p.asleep, at = posNow(p);
     putAway(p); p.token++; p.busy = true; p.stroked = true; stop(p);
     if (!p.perch) p.place = p.place && !p.moving && unitsApart(at, where(p.place)) < 0.6 ? p.place : "";
     p.el.classList.remove("hop", "munch");
     if (!asleep) setPose(p, p.perch && pose !== "lie" ? "sit" : pose === "sit" || pose === "lie" || pose === "roll" ? pose : "stand");
-    stroke = { p: p, tk: p.token, sum: 0, all: 0, hearts: 2, part: "", happy: false };
+    stroke = { p: p, tk: p.token, sum: 0, all: 0, hearts: 2, part: "", happy: false, brush: !!brush, stage: 0, tufts: 0.3, nag: 0, away: false, fled: false };
+    if (brush && !asleep && !p.perch) setPose(p, trait(p).lazy && pose === "lie" ? "lie" : "stand");
   }
-  // far: how far the hand has moved since last time, in room units.
-  function strokeOn(hit, far) {
+  // far: how far the hand has moved since last time, in room units. ms: over how long (the brush minds).
+  function strokeOn(hit, far, ms) {
     var s = stroke, p = s.p, cat = p.def.species === "cat";
+    if (s.brush) { brushOn(hit, far, ms); return; }
     if (hit.pet !== p) { p.hand = null; return; }
     far = Math.min(far, 0.5); p.hand = hit.at || null; p.part = hit.part; s.sum += far; s.all += far;
     if (p.asleep) { if (!s.part) { s.part = "asleep"; strokeSay(p, "asleep"); } }
@@ -1049,6 +1114,7 @@
     p.hand = null;
     if (!tool) lookAt("pet", sel);          // not before: the pet must stay under the hand
     if (p.token !== s.tk) return;
+    if (s.brush && !p.asleep) { brushDone(s); return; }
     if (p.asleep) { p.busy = p.stroked = false; p.nextAt = Date.now() + rand(20000, 50000); return; }
     farewell(p, s.tk, s.all > 11 ? "long" : s.all > 1.5 ? "good" : "brief");
   }
@@ -1058,9 +1124,104 @@
       hold(p, pose, IDLE[pose] ? Math.min(IDLE[pose], 3000) : 1800, p.perch && end[0] !== "yawn" ? "" : end[1]), function () { release(p, tk, pose === "roll" || pose === "yawn" ? "lie" : "sit"); }]);
   }
 
+  /* ---- the brush: a slower kind of stroking ----
+     The pet settles by stages: stands, leans in, closes its eyes, lies down. Hurrying only makes it look round. */
+  var brushTimer = 0, brushLast = null, FAST = 14;      // FAST: room units a second
+  function brushOn(hit, far, ms) {
+    var s = stroke, p = s.p, t = trait(p), now = Date.now(), cat = p.def.species === "cat";
+    if (p.token !== s.tk) { stroke = null; return; }       // called away
+    if (s.away) return;
+    if (hit.pet !== p) { p.hand = null; return; }
+    p.hand = hit.at || null; p.part = hit.part;
+    if (p.asleep) { if (!s.part) { s.part = "asleep"; strokeSay(p, "asleep"); } return; }
+    if (far / Math.max(16, ms || 100) * 1000 > FAST) {
+      if (now > s.nag) {
+        s.nag = now + 3500; strokeSay(p, "look");
+        if (!t.lazy && !p.perch && p.pose === "stand" && !reduce) { setPose(p, "shake"); p.timer = setTimeout(function () { if (stroke === s) setPose(p, "stand"); }, 900); }
+      }
+      return;
+    }
+    var gain = Math.min(far, 0.5) * (hit.part === "back" ? 1.4 : 1);
+    s.all += gain; s.sum += gain; if (t.shy) warmer(p, gain * 0.06);
+    p.drowsy = Math.min(1, s.all / 8);
+    if (s.all > s.tufts) { s.tufts = s.all + 1.1; tuft(p); tuft(p); }
+    if (s.stage === 0 && s.all > 0.3) {
+      s.stage = 1;
+      if (t.lazy && !p.perch) { setPose(p, "lie"); say("{n} lies down right under the brush.", p); }
+      else { if (cat && hit.part === "back" && p.pose === "stand") setPose(p, "arch"); say(t.shy ? "{n} isn't sure about the brush yet." : "{n} leans into the brush.", p); }
+    } else if (s.stage === 1 && s.all > 3) { s.stage = 2; say("{n} is getting dozy.", p); }
+    else if (s.stage === 2 && s.all > 6.5 && !p.perch) {
+      s.stage = 3;
+      setPose(p, t.rolls ? "roll" : "lie"); say(t.rolls ? "{n} wags and rolls over." : "{n} lies down, content.", p);
+    }
+    if (t.dashes && !s.fled && s.all > 2.5 && !p.perch && !reduce) { flit(s); return; }
+    if (s.all > 2 && !s.happy) { s.happy = true; cheer(p, "brush", t.lines.brush[0]); heartFx(p, 1); }
+    if (s.sum > s.hearts) { s.hearts = s.sum + 3; heartFx(p, 1); }
+  }
+  // Holding still only goes so far: off for a moment, and back again.
+  function flit(s) {
+    var p = s.p, at = posNow(p), side = at.fx > 0.5 ? -1 : 1;
+    s.fled = s.away = true; p.hand = null; p.drowsy = 0; say("{n} trots off for a moment.", p);
+    walkTo(p, at.fx + side * 0.17, at.ft - 0.08, function () {
+      p.timer = setTimeout(function () {
+        if (p.token !== s.tk) return;
+        walkTo(p, at.fx, at.ft, function () {
+          if (p.token !== s.tk) return;
+          if (stroke !== s) { p.stroked = false; release(p, s.tk); return; }       // the brush was put down meanwhile
+          s.away = false; setPose(p, "stand"); say("{n} comes back for more.", p);
+        }, { speed: 1.6 });
+      }, 500);
+    }, { speed: 1.8 });
+  }
+  function brushDone(s) {
+    var p = s.p;
+    if (s.away) return;                    // it lets itself go once it is back
+    var down = p.pose === "lie" || p.pose === "roll";
+    script(p, s.tk, [hold(p, p.pose, 900), function (next) { p.stroked = false; p.drowsy = 0; if (s.all > 6) heartFx(p, 2); next(); },
+      hold(p, down ? "lie" : "sit", 1800), function () { release(p, s.tk, down ? "lie" : "sit"); }]);
+  }
+  function brushLift() { clearTimeout(brushTimer); brushLast = null; if (stroke && stroke.brush) endStroke(); }
+  // The brush under a hand: wherever it passes over a pet, that pet is being brushed.
+  function brushMove(hit, e) {
+    var now = performance.now(), last = brushLast;
+    brushLast = { x: e.clientX, y: e.clientY, t: now };
+    if (!mine() || tool.kind !== "brush") return;
+    if (!hit.pet || hit.thing) { if (stroke && stroke.brush) stroke.p.hand = null; return; }
+    if (stroke && stroke.p !== hit.pet) { if (stroke.away) return; endStroke(); }
+    if (!stroke) { startStroke(hit.pet, true); tool.who = hit.pet; lookAt("pet", hit.pet); last = null; }
+    var near = last && now - last.t < 300;
+    strokeOn(hit, near ? Math.sqrt(Math.pow(e.clientX - last.x, 2) + Math.pow(e.clientY - last.y, 2)) / (16 * U) : 0.05, near ? now - last.t : 100);
+    clearTimeout(brushTimer); brushTimer = setTimeout(brushLift, 4000);
+  }
+  // Slow strokes from head to tail, played out without a hand: `n` of them, then `then`.
+  function brushRun(p, n, then) {
+    var i = 0;
+    (function next() {
+      if (!tool || tool.kind !== "brush" || tool.leaving || !stroke || stroke.p !== p) return;
+      if (i >= n) { then(); return; }
+      var k = (i % 10) / 9, low = p.pose === "lie" || p.pose === "roll";
+      if (!stroke.away && (!reduce || !i)) moveTool(p.fx + p.dir * (0.045 - 0.1 * k), p.ft + 0.05, low ? 0.6 : 0.95, k ? 170 : 300, k ? 0 : 0.25);
+      strokeOn({ pet: p, part: "back", at: view ? view.touch(p, "back") : null }, 0.24, 180);
+      i++; auto(next, 180);
+    })();
+  }
+  function actBrush(p) {
+    take("brush", "auto", p);
+    var t = tool, s = SPOTS.front, near = !p.perch && !p.moving && unitsApart(p, s) < 1.2, tk = engage(p), spot = near ? p : s;
+    say("{n} sees the brush.", p); perk(p);
+    makeRoom(p, spot.fx, spot.ft);
+    approach(p, spot.fx, spot.ft, function () {
+      if (p.token !== tk) return;
+      if (tool !== t || t.leaving) { release(p, tk); return; }
+      startStroke(p, true); brushRun(p, 50, goHome);
+    }, { place: "front", speed: 1.4 });
+    auto(goHome, 30000);
+  }
+
   /* ---- the buttons: the same things, without dragging ---- */
   function actPet(p) { strokeHere(p, pick(trait(p).rolls ? [["head", "chin", "roll"], ["back", "roll"], ["rest", "roll"]] : [["head", "chin", "back"], ["back", "head"], ["chin", "rest", "roll"], p.def.species === "cat" ? ["head", "knead"] : ["rest", "roll"]])); }
   function strokeHere(p, parts) {
+    if (tool && tool.kind === "brush") dropTool();
     if (!tool) { topic = "pet"; setButtons(); }
     var s = SPOTS.front, near = !p.perch && !p.moving && unitsApart(p, s) < 1.2, tk = engage(p), spot = near ? p : s;
     respond(p, "pet"); if (!tool) lookAt("pet", p);
@@ -1089,7 +1250,7 @@
       if (trait(p).lazy && p.asleep) setPose(p, "sit");      // supper is worth waking for
       if (!take(kind, "auto")) return;
       var to = PLACES[GOES[kind]];
-      $("say").textContent = kind === "scoop" ? "A scoop of food for the bowl." : "Fresh water for the bowl.";
+      tell(kind === "scoop" ? "A scoop of food for the bowl." : "Fresh water for the bowl.");
       auto(function () { moveTool(to.fx + 0.03, to.ft, 0.6, 650, 0.3); }, reduce ? 0 : 350);
       auto(function () { pour(p); }, reduce ? 0 : 1020);
     };
@@ -1137,12 +1298,12 @@
   function actPart(part) { return function (p) { strokeHere(p, [part]); }; }
   var ACTS = {
     pet: actPet, food: actPour("scoop"), water: actPour("jug"), ball: actBall(), wand: actWand(),
-    treat: actTreat, head: actPart("head"), chin: actPart("chin"), back: actPart("back"), soft: actBall("soft"), far: actBall("far"), low: actWand("low"), high: actWand("high")
+    brush: actBrush, treat: actTreat, head: actPart("head"), chin: actPart("chin"), back: actPart("back"), soft: actBall("soft"), far: actBall("far"), low: actWand("low"), high: actWand("high")
   };
 
   /* ---------- hands: dragging, tapping and stroking in the room ----------
      Every item works two ways: drag it where it goes, or tap it and then tap where it goes. */
-  var PICK = { scoop: "scoop", jug: "jug", ball: "ball", loose: "ball", wand: "wand" };
+  var PICK = { scoop: "scoop", jug: "jug", ball: "ball", loose: "ball", wand: "wand", brush: "brush" };
   var grab = null;
   // The flat room's answer to the 3D room's probe(): what is under the pointer, and where in the room that is.
   function flatProbe(e) {
@@ -1173,6 +1334,9 @@
     if (t.kind === "treat" && hit.pet && hit.pet === t.who && !t.who.moving) {       // over the pet itself: in front of its nose
       fx = t.who.fx + t.who.dir * 0.078; ft = t.who.ft + 0.09; h = hit.at ? Math.max(0.6, Math.min(1.35, hit.at.y)) : 0.9;
     }
+    if (t.kind === "brush" && hit.pet && hit.at) {       // resting on the coat
+      fx = hit.at.x / SIZE.wide + 0.5; ft = (hit.at.z - SIZE.back) / SIZE.deep + 0.04; h = hit.at.y + 0.1;
+    }
     moveTool(fx, ft, h, 0);
     if (t.kind === "ball") { var f = grab && flick(); t.aim = f ? inRoom(f.to) : inRoom(hit); }
   }
@@ -1188,10 +1352,18 @@
   // The camera may be moving while something is in hand, so the thing is kept under the pointer all the time.
   var hand = null;
   function keepHold() { if (hand && !paused && mine()) aimTool(probe(hand)); }
-  function useTool(hit, dragged) {
+  function useTool(hit, dragged, fromHome) {
     if (!mine()) return;
     var kind = tool.kind, goal = GOES[kind], f;
-    if (goal) {
+    if (kind === "brush") {
+      var onIt = hit.thing === "brush" || hit.thing === "ball" || hit.thing === "wand";
+      if (dragged && fromHome || !dragged && onIt) goHome();
+      else if (!dragged && hit.pet) {          // tapped: a few gentle strokes where it is
+        var p = hit.pet; aimTool(hit);
+        if (!stroke || stroke.p !== p) { brushLift(); startStroke(p, true); tool.who = p; lookAt("pet", p); }
+        autoTimers.forEach(clearTimeout); autoTimers = []; brushRun(p, 14, brushLift); restTool();
+      } else { if (!dragged) moveTool(hit.fx, hit.ft, hit.h, 350); restTool(); }
+    } else if (goal) {
       if (hit.thing === goal || unitsApart(hit, PLACES[goal]) < 1) pour();
       else if (kind === "scoop" && hit.pet) { if (!offer(hit.pet) && dragged) goHome(); }
       else goHome();
@@ -1218,7 +1390,7 @@
     if (!grab) {                                                   // an item picked up with a tap follows the mouse
       if (tool && tool.mode === "tap" && e.pointerType === "mouse") {
         hand = stage.contains(e.target) ? { clientX: e.clientX, clientY: e.clientY, target: e.target } : null;
-        if (hand) { aimTool(probe(e)); restTool(); }
+        if (hand) { var over = probe(e); aimTool(over); brushMove(over, e); restTool(); }
       }
       return;
     }
@@ -1235,7 +1407,7 @@
     grab.trail.push({ t: now, x: e.clientX, y: e.clientY });
     while (grab.trail.length > 1 && now - grab.trail[0].t > 110) grab.trail.shift();
     hand = { clientX: e.clientX, clientY: e.clientY, target: e.target };
-    aimTool(hit); restTool();
+    aimTool(hit); brushMove(hit, e); restTool();
   }
   function handUp(e) {
     if (!grab || e.pointerId !== grab.id) return;
@@ -1243,7 +1415,7 @@
     if (e.pointerType !== "mouse") hand = null;
     if (g.kind === "pet") { if (g.moved) endStroke(); else TAPS.pet(g.hit.pet); }
     else if (g.kind === "take") {
-      if (g.moved) useTool(hit, true);
+      if (g.moved) useTool(hit, true, true);
     } else if (g.kind === "held") useTool(hit, g.moved);
     else if (!g.moved && TAPS[g.hit.thing]) TAPS[g.hit.thing]();
     else if (!g.moved && !g.hit.thing) lookAt("room");
@@ -1442,7 +1614,7 @@
         stage: stage, room: room, pets: pets, taps: TAPS, sunTimes: sunTimes,
         selected: function () { return sel; }, ball: function () { return ballAt; }, tool: toolNow, bowl: bowl, places: PLACES, size: SIZE, perches: PERCHES, focus: function () { return focus; },
         paused: function () { return paused; }, reduce: function () { return reduce; },
-        found: function () { return state.found; },
+        found: function () { return state.found; }, gold: goldOf,
         portrait: function (id, picture) {  // buttons show the 3D pets too
           var old = document.querySelector('#chips [data-id="' + id + '"] .px');
           if (old) { picture.className = "face"; picture.setAttribute("aria-hidden", "true"); old.replaceWith(picture); }
@@ -1481,6 +1653,11 @@
         var b = p.el.getBoundingClientRect(); setDir(p, e.clientX > (b.left + b.right) / 2 ? 1 : -1);
       });
     });
+    $("coat").addEventListener("click", function () {
+      var id = sel.def.id; if (!state.gold[id]) return;
+      state.gold[id] = state.gold[id] === "gold" ? "natural" : "gold"; sel.goldAt = 0; save(); renderGold();
+      tell(sel.def.name + (state.gold[id] === "gold" ? " is golden." : " has the natural coat on."));
+    });
     $("whole").addEventListener("click", function () { if (tool) goHome(); lookAt("room"); });
     $("actions").parentNode.addEventListener("click", function (e) {
       var b = e.target.closest("button"); if (b && ACTS[b.dataset.act]) ACTS[b.dataset.act](sel);
@@ -1488,7 +1665,7 @@
     $("reset").addEventListener("click", function () {
       if (!window.confirm("Reset saved pet data? Hearts and scrapbook finds will be cleared.")) return;
       try { localStorage.removeItem(KEY); } catch (e) {}
-      state = load(); renderScrapbook(); select("jack");
+      goldUntil = 0; dropTool(); state = load(); renderScrapbook(); select("jack");
     });
 
     if (typeof ResizeObserver === "function") new ResizeObserver(function () { measure(); pets.forEach(jump); drawHeld(); drawBall(); }).observe(stage);
