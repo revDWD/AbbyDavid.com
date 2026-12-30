@@ -410,7 +410,7 @@ function awake(m, what) {                                          // everything
   const P = POSES[what.pose] || POSES.sit, c = { side: what.side || 1, around: what.side || 1, py: m.root.position.y, pose: "", since: 0, base: P, walk: 0, speed: 0, look: 0, lift: 0, lean: 0, tilt: 0, bend: 0, ear: 0, out: 0, lid: 0, low: 0, wide: 0, shut: 0, jaw: 0, tongue: 0, perky: 0, stroke: 0, wag: 0, wagAt: 0, breathAt: what.seed * 3, heat: 0, front: 0.25, pair: 0.5, duty: 0.64, dip: 0, arc: 0, dipV: 0,
     px: m.root.position.x, pz: m.root.position.z, yaw: m.root.rotation.y, spin: 0, gazeAt: 0, gazeX: 0, gazeY: 0, eyeX: 0, eyeY: 0, blinkAt: 1 + Math.random() * 4, blink: 9, slow: false, earAt: 2 + Math.random() * 5, earL: 0, earR: 0, turnL: 0, turnR: 0, clock: 0, legs: [] };
   for (const k of KEYS) { c[k + "To"] = P[k]; c[k] = P[k]; }
-  for (let i = 0; i < 4; i++) c.legs.push({ x: 0, z: 0, fx: 0, fz: 0, k: 1, quick: 0.2, set: false, free: 0, ax: 0, ay: 0, az: 0, toe: 0, at: V(3), pitch: 0 });
+  for (let i = 0; i < 4; i++) c.legs.push({ x: 0, z: 0, fx: 0, fz: 0, k: 1, quick: 0.2, set: false, free: 0, splay: 0, ax: 0, ay: 0, az: 0, toe: 0, at: V(3), pitch: 0 });
   return c;
 }
 
@@ -433,7 +433,7 @@ export function movePet(m, what) {
   P = c.base; c.clock += dt; const side = c.side;
   const t = what.time + what.seed * 10, u = calm ? HOLD[name] || 0 : c.since;
   const k = calm ? 1 : 1 - Math.exp(-dt * (name === "leap" ? 24 : 13)), soft = calm ? 1 : 1 - Math.exp(-dt * 6), quick = calm ? 1 : 1 - Math.exp(-dt * 14);
-  for (let i = 0; i < KEYS.length; i++) { const key = KEYS[i], to = KEYS_TO[i]; c[to] = near(c[to], P[key], k); c[key] = near(c[key], c[to], k); }     // twice over, so it starts and stops gently
+  for (let i = 0; i < KEYS.length; i++) { const key = KEYS[i], to = KEYS_TO[i], q = key === "roll" ? k * 0.55 : k; c[to] = near(c[to], P[key], q); c[key] = near(c[key], c[to], q); }     // twice over, so it starts and stops gently
 
   /* ---- how fast, and which gait ---- */
   const px = m.root.position.x, pz = m.root.position.z, yaw = m.root.rotation.y; let gx = px - c.px, gz = pz - c.pz, gone = Math.hypot(gx, gz);
@@ -555,18 +555,18 @@ export function movePet(m, what) {
     // Into the body's own space, upright again if the body leans.
     const wx = L.x - px, wz = L.z - pz, bx = (wx * cy - wz * sy) / S, bz = (wx * sy + wz * cy) / S - m.body.position.z / S, by = 0.085 + high - m.body.position.y / S;
     goal[0] = bx; goal[1] = by * co + bz * si; goal[2] = bz * co - by * si;
-    L.free = calm ? free : near(L.free, free, name === "leap" ? 0.45 : quick); let toe = bent, splay = 0;
+    L.free = calm ? free : near(L.free, free, name === "leap" ? 0.45 : 1 - Math.exp(-dt * 9)); let toe = bent, splay = 0;
     if (L.free > 0.002) {
       if (free > 0) {                                              // where the lifted paw wants to be
         let x = 0, y = 0, z = rz, a = 0;
         if (name === "groom") {
           const y1 = mix(-d.muzzle.low - 0.12, mix(0.13, -0.02, dab), wipe), x1 = mix(nose, mix(0.13, 0.235, dab), wipe), z1 = s * mix(0.015, mix(0.225, 0.15, dab), wipe); carry(aim, headAt, qH, x1, y1 + HEAD[1] - r.head.y, z1); x = aim[0]; y = aim[1]; z = aim[2]; a = mix(0.7, 1.35, wipe);
-        } else if (name === "scratch") { carry(aim, headAt, qH, -0.02 + paddle * 0.045, HEAD[1] - r.head.y - 0.07 - paddle * 0.02, s * (R * d.headWide + 0.035)); x = aim[0]; y = aim[1]; z = aim[2]; a = 0.9 + paddle * 0.4; splay = 1.1 * L.free; }
+        } else if (name === "scratch") { carry(aim, headAt, qH, -0.02 + paddle * 0.045, HEAD[1] - r.head.y - 0.07 - paddle * 0.02, s * (R * d.headWide + 0.035)); x = aim[0]; y = aim[1]; z = aim[2]; a = 0.9 + paddle * 0.4; splay = 1.1; }
         else if (name === "beg") { const pat = paddle * (s === side ? 1 : 0.25); carry(aim, chestAt, qC, 0.09, -0.27, s * 0.075); x = aim[0]; y = aim[1] + pat * 0.05; z = aim[2]; a = -1.3 + pat * 0.35; }
         else if (name === "reach") { x = 0.46; y = 0.92 + Math.sin(t * 9 + s) * 0.1 * alive; a = 0.7; }
         else if (name === "leap") { x = fore ? mix(0.4, 0.58, smooth(0, 0.3, u)) : mix(-0.62, -0.3, smooth(0.25, 0.6, u)); y = fore ? 0.3 : 0.2; a = -0.6; }
         else if (name === "roll") { const q = Math.sin(t * 2.4 + i * 1.7) * alive; x = fore ? 0.3 + q * 0.03 : -0.2 + q * 0.03; y = fore ? 0.0 + q * 0.03 : 0.0 - q * 0.03; a = -0.9 + q * 0.2; z = rz * (fore ? 1 : 1.25); }
-        L.ax = x; L.ay = y; L.az = z; L.toe = a;
+        const go = calm || L.free < 0.05 || c.since > 0.4 ? 1 : 1 - Math.exp(-dt * 9); L.ax = near(L.ax, x, go); L.ay = near(L.ay, y, go); L.az = near(L.az, z, go); L.toe = near(L.toe, a, go);      // from one lifted pose into another
       }
       goal[0] = mix(goal[0], L.ax, L.free); goal[1] = mix(goal[1], L.ay, L.free); goal[2] = mix(goal[2], L.az, L.free); toe = mix(toe, L.toe, L.free);
     } else if (name === "knead" && fore) { const q = Math.sin(u * 4.2 + (s > 0 ? Math.PI : 0)) * alive, l = Math.max(q, 0) * smooth(0, 0.4, u); goal[1] += l * 0.085; goal[0] -= l * 0.045; toe = -l * 0.9; }
@@ -578,7 +578,8 @@ export function movePet(m, what) {
     const grow = clamp(far / (A + B) / 0.99, 1, 1.22), a1 = A * grow, b1 = B * grow, D1 = clamp(far, Math.abs(a1 - b1) + 0.02, (a1 + b1) * 0.998), cosA = clamp((a1 * a1 + D1 * D1 - b1 * b1) / (2 * a1 * D1), -1, 1), sinA = Math.sqrt(1 - cosA * cosA) * (fore ? -1 : 1);
     let nx = -ex * ez, ny = -ey * ez, nz = 1 - ez * ez; { const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; } side3[0] = nx; side3[1] = ny; side3[2] = nz;
     let ox = ny * ez - nz * ey, oy = nz * ex - nx * ez, oz = nx * ey - ny * ex;
-    if (splay) { const g = Math.cos(splay), h = Math.sin(splay) * s, x = nx, y = ny, z = nz; nx = x * g - ox * h; ny = y * g - oy * h; nz = z * g - oz * h; ox = ox * g + x * h; oy = oy * g + y * h; oz = oz * g + z * h; side3[0] = nx; side3[1] = ny; side3[2] = nz; }
+    splay = L.splay = near(L.splay, splay, calm ? 1 : 1 - Math.exp(-dt * 7));
+    if (splay > 0.01) { const g = Math.cos(splay), h = Math.sin(splay) * s, x = nx, y = ny, z = nz; nx = x * g - ox * h; ny = y * g - oy * h; nz = z * g - oz * h; ox = ox * g + x * h; oy = oy * g + y * h; oz = oz * g + z * h; side3[0] = nx; side3[1] = ny; side3[2] = nz; }
     long[0] = ex * cosA + ox * sinA; long[1] = ey * cosA + oy * sinA; long[2] = ez * cosA + oz * sinA;
     for (let n = 0; n < 3; n++) short[n] = (n === 0 ? ex : n === 1 ? ey : ez) * D1 - long[n] * a1; { const l = Math.hypot(short[0], short[1], short[2]) || 1; short[0] /= l; short[1] /= l; short[2] /= l; }
     swing(qU, ux, uy, long, side3); swing(qL, lx, ly, short, side3); within(b[upper], q, qU); within(b[lower], qU, qL);
