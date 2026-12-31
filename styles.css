@@ -43,7 +43,6 @@
   --gold: #c8921b;            /* decoration and highlights */
   --moss: #4f6e33;
   --highlight: #f0d58a;       /* text selection */
-  --halo: transparent;
 
   --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -70,7 +69,6 @@
     --gold: #d8a840;
     --moss: #9db97b;
     --highlight: #5a4713;
-    --halo: #d9cfba;
   }
 }
 :root[data-theme="dark"] {
@@ -88,7 +86,6 @@
   --gold: #d8a840;
   --moss: #9db97b;
   --highlight: #5a4713;
-  --halo: #d9cfba;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -233,7 +230,7 @@ a:hover, a:focus-visible { color: var(--accent); background-size: 100% 1px, 100%
   font-family: var(--serif); font-weight: 400; font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem);
   line-height: 1.1; letter-spacing: -0.01em; margin: 0;
 }
-.section-head a, .crew-link a, .site-footer a { display: inline-block; padding-block: 0.6rem; }
+.section-head a, .site-footer a { display: inline-block; padding-block: 0.6rem; }
 .section-head .more { font-family: var(--mono); font-size: 0.85rem; }
 .dek { font-family: var(--serif); font-style: italic; font-size: 1.25rem; line-height: 1.4; color: var(--muted); margin: 0 0 0.5rem; max-width: 34rem; }
 .dek-note { margin: 0 0 1rem; }
@@ -334,20 +331,6 @@ a:hover, a:focus-visible { color: var(--accent); background-size: 100% 1px, 100%
 .note h3 { font-family: var(--serif); font-size: 1.25rem; font-weight: 400; margin: 0; }
 .note p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.95rem; }
 @media (max-width: 40rem) { .note { grid-template-columns: 1fr; } }
-
-/* ---------- Pets on the homepage ----------
-   The four of them stand on a single ground line. */
-.crew { list-style: none; margin: 1.5rem 0 0; padding: 0 0 0.35rem; display: flex; flex-wrap: wrap; gap: 0.5rem 2.25rem; border-bottom: 2px solid var(--edge); }
-.crew li { display: flex; align-items: flex-end; gap: 0.4rem; }
-.crew .px { --u: 3; margin-bottom: -0.2rem;
-  /* dark mode only: a thin light halo keeps the dark sprites readable */
-  filter: drop-shadow(1.5px 0 0 var(--halo)) drop-shadow(-1.5px 0 0 var(--halo)) drop-shadow(0 1.5px 0 var(--halo)) drop-shadow(0 -1.5px 0 var(--halo)); }
-.crew li:nth-child(2) .px { --d: -1.5s; }
-.crew li:nth-child(3) .px { --d: -3s; }
-.crew li:nth-child(4) .px { --d: -4.5s; }
-.crew strong { display: block; font-family: var(--serif); font-weight: 500; font-size: 1.3rem; line-height: 1.1; }
-.crew .mono { display: block; font-size: 0.75rem; }
-.crew-link { margin: 0.75rem 0 0; font-family: var(--mono); font-size: 0.85rem; }
 
 /* ---------- Pages with a plain title (projects, 404) ---------- */
 .page-head { padding: clamp(2.5rem, 6vw, 4.5rem) 0 1.25rem; }
